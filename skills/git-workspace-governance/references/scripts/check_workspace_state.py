@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 GIT_TIMEOUT_SECONDS = 10
+DEFAULT_WARN_MERGED_CLEAN_THRESHOLD = 5
 
 
 class GitReadError(Exception):
@@ -138,7 +139,14 @@ def parse_worktrees(repo):
     return records
 
 
-def collect(repo_path, integration_branch, remote):
+def collect(
+    repo_path,
+    integration_branch,
+    remote,
+    warn_merged_clean_threshold=DEFAULT_WARN_MERGED_CLEAN_THRESHOLD,
+):
+    if type(warn_merged_clean_threshold) is not int or warn_merged_clean_threshold < 0:
+        raise ValueError("warn_merged_clean_threshold must be a non-negative integer")
     repo = Path(repo_path).resolve()
     common = Path(
         text(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
@@ -209,6 +217,25 @@ def collect(repo_path, integration_branch, remote):
 
     # Git lists the primary checkout first, even when invoked inside a linked worktree.
     canonical = rows[0]
+    retirement_candidates = []
+    prunable_worktrees = []
+    for row in rows[1:]:
+        if row["prunable"] is True:
+            prunable_worktrees.append({
+                key: row[key] for key in ("path", "branch", "head", "error")
+            })
+        if (
+            row["error"] is None
+            and not row["locked"]
+            and not row["prunable"]
+            and row["head_in_integration"] is True
+            and row["tracked_changes"] == 0
+            and row["untracked_files"] == 0
+        ):
+            retirement_candidates.append({
+                key: row[key] for key in ("path", "branch", "head", "last_commit_date")
+            })
+
     warnings = []
     if canonical["error"]:
         warnings.append("canonical_unreadable")
@@ -226,13 +253,21 @@ def collect(repo_path, integration_branch, remote):
             warnings.append("local_integration_behind")
         if integration_diff["ahead"]:
             warnings.append("local_integration_ahead")
+    if 0 < warn_merged_clean_threshold <= len(retirement_candidates):
+        warnings.append("merged_clean_worktrees_excess")
+    if prunable_worktrees:
+        warnings.append("prunable_worktrees_present")
 
     return {
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "reference_scope": (
             f"local cached {remote}/{integration_branch}; no fetch or network"
         ),
-        "status_scope": "listed worktrees only; submodule internals not scanned",
+        "status_scope": (
+            "listed worktrees only; submodule internals not scanned. "
+            "Read-only leads; ignored assets, runtime consumers, and owner/PR status "
+            "not assessed; no cleanup, merge or release authorization."
+        ),
         "integration_branch": integration_branch,
         "remote": remote,
         "remote_ref": remote_ref,
@@ -243,6 +278,9 @@ def collect(repo_path, integration_branch, remote):
         "worktree_count": len(rows),
         "warnings": warnings,
         "worktrees": rows,
+        "retirement_candidates": retirement_candidates,
+        "prunable_worktrees": prunable_worktrees,
+        "warn_merged_clean_threshold": warn_merged_clean_threshold,
     }
 
 
@@ -276,10 +314,15 @@ def render_human(report):
             f'prunable={row["prunable"]}',
             f'error={row["error"] or "none"}',
         )
-    print(
-        "Report only: no owner/PR/runtime/ignored-asset audit; "
-        "no cleanup, merge or release authorization."
-    )
+    candidates = report["retirement_candidates"]
+    threshold = report["warn_merged_clean_threshold"]
+    print(f"Retirement candidates: {len(candidates)} (warning threshold: {threshold})")
+    for row in candidates:
+        print(" ", json.dumps(row["path"], ensure_ascii=False))
+    prunable = report["prunable_worktrees"]
+    print(f"Prunable worktrees: {len(prunable)}")
+    for row in prunable:
+        print(" ", json.dumps(row["path"], ensure_ascii=False))
 
 
 def main(argv=None):
@@ -306,12 +349,22 @@ def main(argv=None):
         help="remote name used for the cached reference (default: origin)",
     )
     parser.add_argument(
+        "--warn-merged-clean-threshold",
+        type=int,
+        default=DEFAULT_WARN_MERGED_CLEAN_THRESHOLD,
+        help="warn at this many retirement candidates (default: %(default)s; 0 disables)",
+    )
+    parser.add_argument(
         "--json", action="store_true", help="print structured diagnostics"
     )
     args = parser.parse_args(argv)
+    if args.warn_merged_clean_threshold < 0:
+        parser.error("--warn-merged-clean-threshold must be a non-negative integer")
 
     try:
-        report = collect(args.repo, args.integration_branch, args.remote)
+        report = collect(
+            args.repo, args.integration_branch, args.remote, args.warn_merged_clean_threshold
+        )
     except GitReadError as exc:
         report = {"error": str(exc)}
 

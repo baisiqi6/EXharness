@@ -58,7 +58,7 @@ description: Use when multiple sessions or agents share one repository, when a p
 |---|---|
 | 读主线代码 | canonical checkout（先确认在集成分支且干净）或 `git show <remote>/<integration>:<path>` |
 | 开发 / 修改 | 从最新远程集成分支建任务 worktree |
-| 收尾 / 合入 | 走 PR 流程；合入后再评估 worktree 退役（需授权） |
+| 收尾 / 合入 | 走 PR 流程。向人类请求合并授权时，默认一并询问是否退役本次任务 worktree 与已合入的本地分支，在同一次确认中明确两项授权。合入后按清理规范核验，未经明确授权不删除。 |
 | 恢复脏的 canonical checkout | [recovery.md](references/recovery.md)，单独授权后执行 |
 | 备份 / 清理 | [backup-and-cleanup.md](references/backup-and-cleanup.md) |
 | 发布 / 回滚 | [release-verification.md](references/release-verification.md) + release snapshot |

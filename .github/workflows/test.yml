@@ -26,6 +26,8 @@ jobs:
         run: python -m unittest discover -s skills/long-running-project-harness/references/tests -p 'test_*.py'
       - name: Run git workspace governance tests
         run: python -m unittest discover -s skills/git-workspace-governance/references/scripts/tests -p 'test_*.py'
+      - name: Verify independent coding agent invocation packaging
+        run: python -m unittest discover -s skills/invoke-coding-agents/references/tests -p 'test_*.py'
       - name: Verify independent coding orchestrator packaging
         run: python -m unittest discover -s skills/coding-orchestrator/references/tests -p 'test_*.py'
       - name: Check shell entrypoint
@@ -50,5 +52,7 @@ jobs:
         run: python -m unittest discover -s skills/git-workspace-governance/references/scripts/tests -p "test_*.py"
       - name: Verify consistency snapshots and gates on native Windows Git
         run: python -m unittest discover -s skills/long-running-project-harness/references/tests -p "test_consistency_*.py"
+      - name: Verify independent coding agent invocation packaging on Windows
+        run: python -m unittest discover -s skills/invoke-coding-agents/references/tests -p "test_*.py"
       - name: Verify independent coding orchestrator packaging on Windows
         run: python -m unittest discover -s skills/coding-orchestrator/references/tests -p "test_*.py"

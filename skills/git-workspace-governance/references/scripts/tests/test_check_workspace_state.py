@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check_workspace_state.py"
 
@@ -48,6 +49,12 @@ def init_repo(base: Path) -> Path:
     run_git(repo, "commit", "-q", "-m", "one")
     run_git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
     return repo
+
+
+def add_worktree(repo, name):
+    path = repo.parent / name
+    run_git(repo, "worktree", "add", "-q", "-b", f"feature/{name}", str(path), "main")
+    return path.resolve()
 
 
 class WorkspaceInventoryTests(unittest.TestCase):
@@ -118,14 +125,63 @@ class WorkspaceInventoryTests(unittest.TestCase):
         self.assertEqual(rows["linked-task"]["branch"], "feature/task")
         self.assertTrue(rows["linked-task"]["head_in_integration"])
         self.assertIsNone(rows["linked-task"]["error"])
+        row = rows["linked-task"]
+        self.assertEqual(report["retirement_candidates"], [{
+            "path": row["path"],
+            "branch": "feature/task",
+            "head": report["remote_ref_sha"],
+            "last_commit_date": row["last_commit_date"],
+        }])
+        self.assertNotIn("merged_clean_worktrees_excess", report["warnings"])
+
+    def test_retirement_candidates_exclude_dirty_locked_unmerged_and_errored_rows(self):
+        repo = init_repo(self.tmp)
+        tracked = add_worktree(repo, "tracked")
+        untracked = add_worktree(repo, "untracked")
+        locked = add_worktree(repo, "locked")
+        unmerged = add_worktree(repo, "unmerged")
+        errored = add_worktree(repo, "errored")
+        (tracked / "data.txt").write_text("changed\n", encoding="utf-8")
+        (untracked / "new.txt").write_text("local only\n", encoding="utf-8")
+        run_git(repo, "worktree", "lock", str(locked))
+        run_git(unmerged, "commit", "-q", "--allow-empty", "-m", "not integrated")
+
+        read_git = self.module.git
+
+        def fail_last_commit_read(path, *args, **kwargs):
+            if path == errored and args[0] == "show":
+                raise self.module.GitReadError("git_read_failed")
+            return read_git(path, *args, **kwargs)
+
+        with patch.object(self.module, "git", side_effect=fail_last_commit_read):
+            report = self.module.collect(repo, "main", "origin")
+        rows = {Path(row["path"]).name: row for row in report["worktrees"]}
+        self.assertEqual(rows["tracked"]["tracked_changes"], 1)
+        self.assertEqual(rows["untracked"]["untracked_files"], 1)
+        self.assertIs(rows["locked"]["locked"], True)
+        self.assertIs(rows["unmerged"]["head_in_integration"], False)
+        self.assertIs(rows["errored"]["head_in_integration"], True)
+        self.assertEqual(rows["errored"]["tracked_changes"], 0)
+        self.assertEqual(rows["errored"]["untracked_files"], 0)
+        self.assertEqual(rows["errored"]["error"], "git_read_failed")
+        self.assertEqual(report["retirement_candidates"], [])
 
     def test_missing_cached_remote_ref_is_disclosed_not_guessed(self):
         repo = init_repo(self.tmp)
+        linked = add_worktree(repo, "linked")
         run_git(repo, "update-ref", "-d", "refs/remotes/origin/main")
         report = self.module.collect(repo, "main", "origin")
         self.assertIn("cached_remote_ref_missing", report["warnings"])
         self.assertIsNone(report["remote_ref_sha"])
-        self.assertEqual(report["canonical"]["head_in_integration"], None)
+        self.assertIsNone(report["canonical"]["head_in_integration"])
+        row = next(row for row in report["worktrees"] if Path(row["path"]) == linked)
+        self.assertIsNone(row["head_in_integration"])
+        self.assertEqual(report["retirement_candidates"], [])
+
+    def test_collect_rejects_negative_warning_threshold(self):
+        repo = init_repo(self.tmp)
+        with self.assertRaisesRegex(ValueError, "non-negative integer"):
+            self.module.collect(repo, "main", "origin", -1)
 
     def test_submodule_commit_change_is_a_tracked_change_without_scanning_its_files(self):
         repo = init_repo(self.tmp)
@@ -211,6 +267,87 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("canonical", report)
         self.assertIn("worktrees", report)
         self.assertEqual(report["warnings"], [])
+        self.assertEqual(report["retirement_candidates"], [])
+        self.assertEqual(report["prunable_worktrees"], [])
+        self.assertEqual(report["warn_merged_clean_threshold"], 5)
+
+    def test_default_warning_starts_at_five_linked_candidates(self):
+        repo = init_repo(self.tmp)
+        candidates = {add_worktree(repo, f"task-{i}") for i in range(4)}
+        for count in (4, 5):
+            with self.subTest(count=count):
+                if count == 5:
+                    candidates.add(add_worktree(repo, "task-4"))
+                result = self.run_cli("--repo", str(repo), "--json")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["warn_merged_clean_threshold"], 5)
+                self.assertEqual(
+                    {Path(row["path"]) for row in report["retirement_candidates"]},
+                    candidates,
+                )
+                self.assertEqual(
+                    report["warnings"],
+                    ["merged_clean_worktrees_excess"] if count == 5 else [],
+                )
+
+    def test_custom_threshold_and_disabled_warning(self):
+        repo = init_repo(self.tmp)
+        add_worktree(repo, "first")
+        add_worktree(repo, "second")
+        for threshold in (2, 0):
+            with self.subTest(threshold=threshold):
+                result = self.run_cli(
+                    "--repo", str(repo), "--json", "--warn-merged-clean-threshold", str(threshold)
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["warn_merged_clean_threshold"], threshold)
+                self.assertEqual(len(report["retirement_candidates"]), 2)
+                self.assertEqual(
+                    report["warnings"], ["merged_clean_worktrees_excess"] if threshold else []
+                )
+
+    def test_negative_threshold_is_a_cli_argument_error(self):
+        result = self.run_cli("--warn-merged-clean-threshold", "-1")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--warn-merged-clean-threshold", result.stderr)
+        self.assertIn("non-negative integer", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_prunable_worktree_is_a_separate_warning_in_json_and_human_output(self):
+        repo = init_repo(self.tmp)
+        candidate = add_worktree(repo, "candidate")
+        missing = add_worktree(repo, "missing")
+        shutil.rmtree(missing)
+        args = ("--repo", str(repo), "--warn-merged-clean-threshold", "0")
+
+        result = self.run_cli(*args, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["prunable_worktrees"], [{
+            "path": str(missing),
+            "branch": "feature/missing",
+            "head": report["remote_ref_sha"],
+            "error": "worktree_unavailable",
+        }])
+        self.assertEqual([Path(row["path"]) for row in report["retirement_candidates"]], [candidate])
+        self.assertEqual(report["warnings"], ["prunable_worktrees_present"])
+        self.assertIn("local cached origin/main", report["reference_scope"])
+        self.assertIn("no cleanup", report["status_scope"])
+
+        result = self.run_cli(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = result.stdout
+        self.assertIn("prunable_worktrees_present", output)
+        self.assertIn("Retirement candidates: 1 (warning threshold: 0)\n"
+                      f"  {json.dumps(str(candidate), ensure_ascii=False)}", output)
+        self.assertIn("Prunable worktrees: 1\n"
+                      f"  {json.dumps(str(missing), ensure_ascii=False)}", output)
+        self.assertIn("local cached origin/main", output)
+        self.assertIn("ignored assets", output)
+        self.assertIn("runtime consumers", output)
+        self.assertIn("no cleanup", output)
 
     def test_invalid_repo_exits_2(self):
         missing = self.tmp / "missing"

@@ -85,6 +85,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
   -s skills/git-workspace-governance/references/scripts/tests -p 'test_*.py'
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
+  -s skills/invoke-coding-agents/references/tests -p 'test_*.py'
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
   -s skills/coding-orchestrator/references/tests -p 'test_*.py'
 bash -n skills/long-running-project-harness/references/scripts/harnessctl
 ```

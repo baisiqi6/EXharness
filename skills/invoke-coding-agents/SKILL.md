@@ -1,6 +1,6 @@
 ---
 name: invoke-coding-agents
-description: Invoke, supervise, resume, and verify local external coding-agent CLIs such as Claude Code, Qoder CLI, ZCode, Grok Build, Oh My Pi (OMP), OpenCode, and Codex CLI. Use when delegating implementation, plan review, code review, testing, or bounded research to another agent process; when a worker appears silent or stuck; when the actual provider/model mapping must be verified; or when multiple agent sessions must run without confusing projects, worktrees, or evidence.
+description: Use when invoking, supervising, resuming, or verifying local external coding-agent CLIs such as Claude Code, Qoder CLI, ZCode, Grok Build, Oh My Pi (OMP), OpenCode, or Codex CLI. Also use when delegating implementation, plan review, code review, testing, or bounded research to another agent process, when a worker appears silent or stuck, when actual provider/model mapping must be verified, or when concurrent agent sessions must keep project, worktree, and evidence boundaries clear.
 ---
 
 # Invoke Coding Agents
@@ -27,9 +27,8 @@ Reviewer 与 Worker 的 session 和 mutation authority 必须独立，但“独�
 - 一般最终 closeout 优先使用 `limited-fresh`：只传底层目标、canonical plan、当前代码与
   diff、non-goals 和必要证据，不传前几轮 verdict 或已被取代的审查叙事。
 
-本 skill 只负责 provider、session 与上下文打包；采用 EXharness 时，审查内容遵循
-[reviewer-strategy.md](../long-running-project-harness/references/reviewer-strategy.md)。无论复用还是刷新 session，
-都要从 provider-native evidence 核验实际 agent/session/model，且不会因此扩大 Reviewer authority。
+本 skill 只负责 provider、session 与上下文打包，审查内容按项目现有规则确定。无论复用还是刷新
+session，都要从 provider-native evidence 核验实际 agent/session/model，且不会因此扩大 Reviewer authority。
 
 ## 调用流程
 
@@ -42,7 +41,6 @@ Reviewer 与 Worker 的 session 和 mutation authority 必须独立，但“独�
    - 指定唯一 `cwd`；跨仓库只添加确实需要的目录。
    - 写任务时列出允许修改路径、禁止事项、测试、最终输出和 hard stop。
    - 可写任务优先使用隔离 worktree。相同物理 agent 可以同时服务多个项目，但必须使用不同 session 和不同 workspace/worktree。
-   - 仓库级工作区状态、canonical checkout 与清理/发布授权边界见配套 skill `git-workspace-governance`（可选；未安装时按本 skill 的 cwd/allowlist 边界执行）。
 
 3. **创建可定位 session**
    - 优先使用 provider 支持的显式 session ID/name。
@@ -113,4 +111,14 @@ cwd/worktree：绝对路径
 - 每条任务线独立保存 prompt、native evidence 与 verdict；
 - 不共用会被覆盖的临时文件、branch 或 deployment authority。
 
-不要为每个任务新增复杂的全局租约实体；只有真实共享资源存在冲突风险时，才使用 Coordinate lease、channel binding 或其他持久 authority。
+不要为每个任务新增全局租约。只有真实共享资源存在冲突风险时，才需要持久协调机制。
+
+## 可选集成（非依赖）
+
+本 skill 可独立安装和使用，不要求、不检查、也不调用任何其他 skill。
+
+| 能力 | 可选集成（如已采用） | 不可用时 |
+| --- | --- | --- |
+| 长期项目的任务计划、交接与审查 | `long-running-project-harness` 的项目协议和审查策略 | 按项目现有规则确定审查内容，用本 skill 的最小契约、Reviewer 上下文策略和验收流程完成交接与验证。 |
+| canonical checkout、任务 worktree 与清理/发布授权 | `git-workspace-governance` | 遵循项目 Git 规范，按本 skill 的 `cwd`、worktree 与 allowlist 隔离执行，不推导清理或发布授权。 |
+| 共享资源协调与托管执行 | Coordinate 的 lease、channel binding 或其他持久 authority | 在已授权的本地任务中隔离 worktree、session 与证据。若项目要求托管入口而该入口不可用，报告阻塞。 |

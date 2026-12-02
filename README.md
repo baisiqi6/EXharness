@@ -286,6 +286,14 @@ python3 skills/git-workspace-governance/references/scripts/check_workspace_state
 
 测试同时验证：skill 目录被单独复制后所有相对链接仍可解析、脚本可运行、不包含机器特定绝对路径、不引用其它 skill 的路径。
 
+`invoke-coding-agents` 的自包含包装测试只依赖 Python 标准库。它验证单目录复制后的内部链接和参考文档可达性，
+同时检查入口与 Agent 元数据以及文档中是否含有机器特定绝对路径。
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
+  -s skills/invoke-coding-agents/references/tests -p 'test_*.py'
+```
+
 `coding-orchestrator` 的包装测试验证独立复制、入口元数据、内部相对链接与可达参考，不以静态
 检查代替 Agent 行为或第三方工作流的真实兼容验收：
 

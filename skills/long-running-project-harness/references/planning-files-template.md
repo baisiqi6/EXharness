@@ -8,7 +8,12 @@
 `planning-with-files` 同时启用，它只负责当前任务的战术计划；稳定结论和完成摘要要回写产品 repo，
 过程全文不复制回去。
 
-以下结构是 co-located layout 示例。split layout 把 task-scoped 过程材料（review、receipt、
+`deployment_profile` 支持 `github-first`、`standalone`、`coordinate-managed`，旧配置缺省兼容 `standalone`。
+`github-first` 在 `AGENTS.md` 声明 GitHub Issues/PRs 为任务权威，保留精简的架构/领域地图和 `progress.md`。
+high-risk 按需在任务级目录保存独立方案、备份哈希、审查与回执。新项目无需创建
+`harness-checklist.json`、`events.jsonl`、`current/*`、`harnessctl` 或四种 packet。
+
+以下结构是启用文件 runtime 后的 co-located layout 示例。split layout 把 task-scoped 过程材料（review、receipt、
 bootstrap、handoff、archive）放到 `$MYHARNESS_ROOT/projects/<project_id>/`，产品 repo 只保留稳定规范
 及当前工具真实消费的最小状态/locator。**active canonical plan 是否随之外置取决于形态**：
 Standalone 可以把 active plan 一起放到 `$MYHARNESS_ROOT`；Coordinate-managed 的 active plan 仍留
@@ -119,7 +124,7 @@ tasks/
 
 ## mvp-checklist.json
 
-> **文件名权威规则（U1）**：新项目使用 `harness-checklist.json`；`mvp-checklist.json`
+> **文件名权威规则（U1）**：使用文件账本的新项目采用 `harness-checklist.json`，`mvp-checklist.json`
 > 作为 legacy 文件名继续完整可用。runtime 通过唯一 resolver 决定当前 checklist：
 > 只有新名、只有旧名都正常读写；两者都没有或同时存在时 fail closed（doctor
 > 只诊断 dual authority，不宣布哪份 active）。需要从旧名切换到新名时运行
@@ -198,7 +203,7 @@ scripts/harness/harnessctl validate
 
 ### 重要节点登记（add-item / update-item）
 
-operator 需要新增或调整重要节点时，用 `harnessctl` 落盘，不要手改 JSON：
+Standalone operator 使用 `harnessctl` 新增或调整重要节点。
 
 ```bash
 # 新增 todo 节点（初始状态固定 todo，priority 默认 p1；--mode 在开工前显式分类）
@@ -231,14 +236,14 @@ scripts/harness/harnessctl update-item mvp-004 \
 
 ### GitHub-backed 团队协作
 
-采用此 profile 的项目，初始化时在项目 runbook 的开工入口链接
+以 GitHub 协调工作的项目，初始化时在项目 runbook 的开工入口链接
 [GitHub 协作子 skill](../subskills/github-collaboration/SKILL.md)，并使用该模块的唯一前置检查。
 实例化模板时改为目标环境可解析的 skill 路径或项目规范 locator；不要将包内相对链接照搬到项目。
 已有 Issue/PR 的复用、共享账号认领、平级 Operator 和 managed authority 都由该模块定义。
 不因普通单 session 工作而强制创建 Issue/item。
 
-通过适用的前置检查后，需要 checklist 的 Standalone 项目可登记 `issue-123`；
-Coordinate-managed 仍用其 lifecycle 入口。保留项目已有 branch namespace 和唯一 canonical plan。
+通过适用的前置检查后，`github-first` 直接从 Issue/PR 接续。启用 checklist 的 Standalone 项目可登记 `issue-123`，
+Coordinate-managed 使用其 lifecycle 入口。保留项目已有 branch namespace 和唯一 canonical plan。
 
 ## progress.md
 
@@ -274,6 +279,10 @@ Harness root:
 
 ## harness-config.json
 
+`github-first` 可省略此文件。需要显式声明 profile、配置验证命令或对少量核心目录按需运行
+`consistency` 时，使用 `"deployment_profile": "github-first"`，coverage 以 `record.path` 引用现有文档。
+下例用于 Standalone 文件 runtime。
+
 ```json
 {
   "deployment_profile": "standalone",
@@ -299,8 +308,9 @@ Harness root:
 
 如果没有 `harness-config.json`，脚本会尝试从 `package.json` 推断 `typecheck`、`test`、`build`。不要在模板里硬编码 `pnpm`，除非实例项目确实使用它。
 
-`deployment_profile` 只接受 `standalone` 与 `coordinate-managed`，缺省按 `standalone` 兼容处理：
+实例脚本对缺省 `deployment_profile` 按 `standalone` 兼容处理。
 
+- `github-first` 通过 GitHub Issues/PRs 管理任务，停用本地 checklist 登记、迁移与生命周期/packet 写入命令。
 - `standalone`：裸 `add-item` / `update-item` 可用。
 - `coordinate-managed`：裸 add/update fail closed（指向 Coordinate 入口）；
   lifecycle 命令仍可被 Coordinate 的 HarnessAdapter 受控调用；`migrate-checklist` 需要显式 `--ack-managed-profile`。
@@ -325,8 +335,8 @@ Harness root:
 ## Session Init
 
 初始化本段时明确风险模式、deployment profile、协作规范 locator 与 writer worktree。
-先执行适用的协作前置检查；以下仅为 Standalone runtime 示例，普通协议任务不强制，
-Coordinate-managed 使用其 bootstrap/lifecycle 入口：
+先执行适用的协作前置检查。`github-first` 从 Issue/PR 接续并运行项目已有验证命令，
+Coordinate-managed 使用其 bootstrap/lifecycle 入口。以下为 Standalone runtime 示例。
 
 ```bash
 scripts/harness/harnessctl state

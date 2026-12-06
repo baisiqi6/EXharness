@@ -1,16 +1,31 @@
 # 运行层设置
 
-仅在初始化或维护可选 runtime harness 时读取；ordinary 不因此强制使用 runtime。存储位置见 [storage-and-recovery.md](storage-and-recovery.md)，执行规则见 [workflow.md](workflow.md)。
+初始化、维护或退役可选 runtime harness 时读取。存储位置见 [storage-and-recovery.md](storage-and-recovery.md)，执行规则见 [workflow.md](workflow.md)。
 
 ## 协议层与运行层
 
-默认先建立**协议层**，只有当用户明确需要减少人工切会话、减少人工复制、或让新 session 自动恢复上下文时，再补**运行层**。协议层在 ordinary 模式下可以只保留最小 spec/plan；high-risk 模式建议完整保留。
+`deployment_profile` 支持 `github-first`、`standalone`、`coordinate-managed`。配置缺失时，实例脚本按 `standalone` 兼容读取。
+成熟 GitHub 项目可以在项目约定中声明 `github-first`，保留精简的 `AGENTS.md`、架构/领域地图、`progress.md`
+和按风险需要的任务证据，以 GitHub Issues/PRs 管理任务。新项目可省略整个本地账本，包括 checklist、
+`events.jsonl`、`current/*`、四种 packet 和 `harnessctl`。
 
-- 协议层：`scope.md`、`architecture.md`、`domain-model.md`、`harness-checklist.json`（legacy `mvp-checklist.json` 兼容）、
-  `progress.md`、`runbook.md`、`tasks/<item-id>/plan.md`，以及 profile 对应的事件索引
-- 运行层：`harness-config.json`、`harness-state.json`、`session-init` 命令、packet 生成命令、owner/lease 保护命令、必要时的 `init.sh`
+- `standalone` 显式启用文件账本后，使用 `harness-checklist.json`（兼容 `mvp-checklist.json`）、
+  `events.jsonl`、任务计划和四种 packet，并可用 `harnessctl` 刷新状态、校验和管理本地 lease。
+- `coordinate-managed` 由 Coordinate DB 管理 assignment、lease 和 receipt，按受控流程保留它消费的文件与必要投影。
 
 运行层的职责不是取代协议层，而是把协议层里已经落盘的事实，转换成新 session 可以稳定消费的入口。
+
+## 从 Standalone 毕业或降级到 github-first
+
+1. 核对本地 `doing` 和 active lease。切换前结清或与当前 owner 完成交接并释放活动租约，把未完事项登记到 GitHub Issues，
+   保留原 ID、范围、负责人和计划或证据链接。
+2. 经人类明确授权后更新项目 `AGENTS.md`，声明采用 `github-first`，以 GitHub Issues/PRs 为任务权威。
+   写明新会话停止用 `harnessctl` 登记本地 item 或生成 packet，开工和收口从相应 Issue/PR 接续。
+3. 如保留 `harness-config.json` 来声明 profile、配置验证命令或检查少量关键目录，将 `deployment_profile`
+   改为 `"github-first"`。按需启用 `consistency` 时，以 `record.path` 绑定现有文档，替换旧的 `record.item` 绑定。
+4. 按项目授权归档、标注退役或清理停更的 `harness-checklist.json`（含旧名 `mvp-checklist.json`）、`events.jsonl`、
+   `current/*`、派生状态和旧账本脚本。保留仍需审计或回滚的任务证据。核对新会话入口和现有自动化都指向 GitHub，
+   确认归档只供历史查询。
 
 ## 运行层能力边界
 
@@ -39,14 +54,16 @@
 
 ## 机器可读状态
 
-如果项目需要频繁切 session / agent，推荐在 harness root 下增加 `harness-state.json`。它是协议层的派生镜像，不是新的手写 source of truth。推荐至少包含：`project`、`harness_root`、`generated_at`、`current_status`、`current_item`、`checklist_summary`、`paths`、`commands`、`workflow_summary`、`recent_events`、`open_risks`。
+使用 checklist runtime 且需要频繁切 session / agent 时，可以在 harness root 下生成 `harness-state.json`。它是协议层的派生镜像。推荐至少包含 `project`、`harness_root`、`generated_at`、`current_status`、`current_item`、`checklist_summary`、`paths`、`commands`、`workflow_summary`、`recent_events`、`open_risks`。
 
 模板见 [harness-state-template.json](harness-state-template.json)。推荐由 repo-local 脚本刷新，session 开头先刷新一次，把它当作“给新 agent 的最快入口”，而不是唯一入口。
 
 ## Harness Config
 
-如果实例项目需要 runtime harness，推荐增加 `harness-config.json`。它保存 repo-specific 配置，而不是写死在脚本里。推荐字段：
+实例 runtime 可通过 `harness-config.json` 保存项目配置。`github-first` 可省略该文件，在显式声明 profile、保存验证命令
+或按需对少量核心目录运行 `consistency` 时才使用。漂移检查与 PR 检查默认关闭。配置字段包括：
 
+- `deployment_profile` 选择 `github-first`、`standalone` 或 `coordinate-managed`，脚本缺省兼容 `standalone`。
 - `commands`: `typecheck`、`test`、`build` 或其他验证命令；不存在时脚本可尝试从 `package.json` 推断。
 - `runtime.session_init_commands`: session-init 默认运行哪些 command key。
 - `runtime.lease_ttl_minutes`: owner lease 默认过期时间。
@@ -58,13 +75,16 @@
 
 ## 确定性 Session Init
 
-如果用户想减少人工衔接，推荐为实例仓库补一个统一入口，例如：
+启用 Standalone 文件 runtime 后，可使用以下统一入口。
 
 ```bash
 scripts/harness/harnessctl session-init
 ```
 
 它推荐至少做：确认当前工作目录和 harness root；刷新 `harness-state.json`；读取当前 checklist、`progress.md`、`current/task_plan.md` 的最小摘要；执行 checklist 校验；运行 `harness-config.json` 中配置的最小回归检查；如果发现环境已坏，优先暴露这个事实，而不是直接开始新功能。
+
+`github-first` 新项目直接使用现有测试入口。若过渡期已有更新后的 `session-init` 脚本且配置显式选择了
+`github-first`，该命令显示 GitHub 任务权威，执行只读 worktree 发现和配置中选中的回归命令，跳过 checklist 读取、校验与状态刷新。
 
 session-init 还会做一次只读的 `git worktree list --porcelain -z` 发现（issue #12）：当 current item 有 `workflow.branch` 时，从 Git 已有事实中定位该 branch 的活跃 worktree —— 唯一可用匹配输出 `Active item worktree: <path>`（非当前 worktree 时附 switch recommendation）；0 匹配或多匹配输出明确 WARNING，绝不猜测路径、绝不创建/切换 worktree；prunable 或 path 已不存在的 entry 永远不会被称为 active，locked entry 会标注但仍可定位。Git 不可用（非 Git 项目、git 缺失、非零退出或发现异常）时保持原有行为，发现结果只作为 ephemeral 诊断输出，不写入 state，也不改变 session-init 的失败语义。
 
@@ -76,12 +96,13 @@ session-init 还会做一次只读的 `git worktree list --porcelain -z` 发现�
 
 核心占位符：`{{HARNESS_ROOT}}`、`{{PROJECT_ROOT_DEPTH}}`、`{{SCRIPTS_DIR}}`、`{{PROJECT_NAME}}`。
 
-源码与正式记录一致性检查是同一 runtime 的可选能力，见 [consistency](consistency.md)。
+源码与正式记录一致性检查可按需启用，见 [consistency](consistency.md)。`github-first` 的 `drift` 和 `remind`
+可使用 `record.path` 独立运行。基于本地 item 的 `reconcile --item` 与 handoff packet 在此 profile 下停用。
 四个入口共用 `consistency_cli.py`、`consistency_core.py`、`consistency_snapshot.py`；
 `consistency_handoff.py` 接入现有交接生命周期。实例化或升级时将这些文件与原 runtime 一起核对，
 不要只复制新 `harnessctl`。旧项目不会因 skill 升级自动安装 hook 或启用 coverage。
 
-实例化步骤：确定 harness root 位置；确定脚本放置深度；复制模板文件；替换占位符；复制 `harness-config-template.json` 并填入项目实际值；运行 `validate_checklist.py` 确认 harness 健康。
+实例化文件 runtime 时，先确定 harness root 和脚本放置深度。复制模板并替换占位符，按项目需要填写 `harness-config-template.json`，再运行 `validate_checklist.py` 校验账本。
 
 可用模板：`harnessctl`、`harness_common.py`、`build_harness_state.py`、`session_init.py`、`activate_item.py`、`workflow_transition.py`、`sync_current_from_item.py`、`checklist_items.py`、`prepare_handoff_packet.py`、`prepare_review_packet.py`、`prepare_blocker_packet.py`、`prepare_closeout_packet.py`、`validate_checklist.py`。
 

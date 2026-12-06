@@ -10,9 +10,13 @@ ordinary/high-risk 实现流程。不同宿主机 Operator 保持平级，各自
 
 ## 运行方式边界
 
-- Standalone：只有启用了 runtime workflow 才使用下面的 harnessctl lifecycle；ordinary
-  协议任务可直接保留任务说明、验证和 handoff，不为套用命令创建整套文件。
-- Coordinate-managed：先读当前 assignment/worker-bootstrap，所有 runtime mutation 走
+`deployment_profile` 支持 `github-first`、`standalone`、`coordinate-managed`，旧配置缺省兼容 `standalone`。
+
+- **`github-first`** 以 GitHub Issues/PRs 为任务权威。ordinary 和 high-risk 都可直接用 Issue/PR 协调，
+  high-risk 按下文保留任务级证据。无需本地 checklist、lease、事件日志或 packet。
+- **`standalone`** 显式启用文件 runtime 时使用 `harnessctl` 生命周期、本地 checklist、owner/lease、
+  `events.jsonl` 与相应 packet。未启用 runtime 的协议任务沿用本项目的任务记录与验证入口。
+- **`coordinate-managed`** 先读当前 assignment/worker-bootstrap，所有 runtime mutation 走
   Coordinate lifecycle/adapter；这里的 accept/start/closeout/mark-done 表示语义，不能直接
   用裸 harnessctl 绕过 DB authority。缺少操作信息时读取 `coordinate-operator` 对应模块。
 - GitHub 认领不能替代 runtime lease，runtime assignment 也不能替代跨维护者的可见协作证据。
@@ -39,13 +43,18 @@ Ordinary 模式**不强制**：checklist item、owner/session lease、`events.js
 
 ### High-risk 模式
 
-High-risk 模式用于：生产环境、部署、schema 变更、持久 authority、身份/权限/secret、路由/租约/并发、崩溃-重启-恢复、回滚、跨主机真实副作用，或任何失败代价高、可逆性低的任务。它保留完整协议：
+High-risk 模式覆盖生产环境、部署、schema 变更、持久 authority、身份/权限/secret、路由/租约/并发、
+崩溃恢复、回滚、跨主机真实副作用和其他失败代价高或可逆性低的任务。每种 profile 都遵守以下安全不变量。
 
-```text
-plan -> review -> bootstrap -> receipt -> deploy -> recovery
-```
+1. 在独立任务方案中写明范围、前置条件、验证方式和执行边界。
+2. 操作前核验备份及其哈希或等价可验证标识，明确回滚步骤与触发条件。
+3. 由独立 reviewer 审查方案和待执行结果，执行前核对审查所对应的版本。
+4. 在用户已有的明确授权范围内执行，按目标、范围和时限核验权限，超出范围先取得授权。
+5. 保存可核验的执行回执，记录实际操作、目标、版本、结果和恢复所需证据。
+6. 分别记录测试、审查、用户授权、合并、部署与平台验收，每项以实际发生的证据为准。
 
-包括：scope/architecture、MVP checklist、owner/lease、events、packets、session-init、reviewer verdict、deploy boundary、recovery plan。high-risk 的安全契约（lease、authority、recovery、reviewer 边界）保持原样，不得弱化。
+`github-first` 可从 Issue/PR 链接独立方案、备份哈希、审查结论和回执，私有证据保存在项目选定的任务目录。
+Standalone 和 Coordinate-managed 启用 runtime 时，还要遵守各自的 checklist/lease、事件和 packet 生命周期。
 
 ### 模式选择
 
@@ -86,11 +95,11 @@ Git/runtime 状态与 authority 边界，而不是只接受下级摘要。递归
 
 多 agent 项目必须显式分工：
 
-- Operator：读取 harness 状态和 profile 对应的 event store，决定下一步点名哪个
+- Operator：读取 profile 对应的任务权威和已有证据，决定下一步点名哪个
   agent；负责发起 assignment、校验状态推进、记录高层决策。仅在已启用且授权的消息平台
   发布关键事件。不替 agent accept，也不替 reviewer 做审查判断。
 - Architect：把产品目标拆成可由单个 coding session 完成的 item；维护 architecture、domain model、task plan 和边界。
-- Coding agent：消费已分配或已激活的 item；由目标 agent 发起 `accept` 或 `decline`；在 scope 内实现、验证、写 handoff；默认不自行扩大范围，不直接 mark done。
+- Coding agent：核对已分配任务和范围，完成实现、验证与交接；启用 runtime 时由目标 agent 发起 `accept` 或 `decline`，收口按相应 lifecycle 执行。
 - Reviewer：审查 plan/result 是否满足 acceptance、是否越界、验证是否充分，并回到真实
   问题、产品目标和最小机制判断实现；启用 runtime 审查时由 reviewer 经 profile 对应入口发起
   `review-result <item-id> <reviewer> approved|changes_requested|blocked
@@ -100,9 +109,10 @@ Git/runtime 状态与 authority 边界，而不是只接受下级摘要。递归
 - Human：决定产品方向、范围扩大和高风险 authority；可以给出有界持久授权。
   Operator 只能在该授权覆盖的目标、范围和时限内执行，且不能省略安全 gate。
 
-## High-risk 生命周期阶段
+## 启用 runtime 时的生命周期阶段
 
-以下阶段属于 high-risk 模式。ordinary 使用上面的轻量闭环，不强制以下阶段。
+以下 checklist、lease 与 packet 步骤适用于已启用的 Standalone 或 Coordinate-managed runtime。
+`github-first` 从 Issue 或 PR 恢复任务范围、当前负责人和证据链接，按相应风险模式继续。
 
 ### Init Only
 
@@ -123,7 +133,7 @@ Git/runtime 状态与 authority 边界，而不是只接受下级摘要。递归
 ## 任务开始规则
 
 先完成本模块开头引用的 GitHub 协作前置检查，确认共享范围及当前 writer 的隔离位置。
-high-risk 或显式启用 runtime workflow 时，checklist item 从 `todo` 进入 `doing`
+启用 runtime workflow 时，checklist item 从 `todo` 进入 `doing`
 应遵守：
 
 1. 先检查 dependencies、blocked 状态、owner 和 active lease。
@@ -137,12 +147,13 @@ high-risk 或显式启用 runtime workflow 时，checklist item 从 `todo` 进�
 
 ## 越界审查规则
 
-任务计划落地后，先做一次轻量边界审查。至少对照：当前 checklist item 的 `acceptance`、`scope.md` 的 non-goals、`architecture.md` 的模块边界、`domain-model.md` 中已拍板的关键决策。如果计划涉及别的 checklist item，必须显式写出来，并说明为什么不能后移。
+任务计划落地后，先做一次轻量边界审查。对照当前 Issue 或 checklist item 的验收标准、`scope.md` 的 non-goals、
+`architecture.md` 的模块边界和 `domain-model.md` 中已拍板的关键决策。如涉及其他任务，写明任务及必须同时处理的原因。
 
 ## 卡住暂停规则
 
-如果连续 3 次尝试同一问题仍未推进，停止无证据重试并记录问题/所需决策。ordinary 无 runtime
-任务将这些信息留在当前 task note/handoff，不强制创建 blocker packet。已启用 runtime 时：
+如果连续 3 次尝试同一问题仍未推进，停止无证据重试并记录问题和所需决策。无 runtime 时把信息留在
+当前 Issue、task note 或交接中。已启用 runtime 时执行以下步骤。
 
 1. 停止继续试错。
 2. 将问题、已尝试方案、失败信号、怀疑原因、建议下一步写入 `current/blocker.md`。
@@ -181,12 +192,12 @@ Coordinate-managed 恢复时仍需通过 Coordinate 的只读入口核对。
 
 ## 结束汇报
 
-每个 session 结束时简短汇报：改了什么、验证了什么、哪些 checklist item 状态变化了、是否有风险/阻塞/推荐的下一个 slice。详细信息写在项目文件里。
+每个 session 结束时简短汇报改动、验证、任务权威中的状态变化和剩余风险或阻塞。详细信息留在相应任务记录中。
 
 ### Managed completion and fallback recovery
 
-以下收口链适用于 Coordinate-managed；Standalone runtime 按自身 lifecycle 收口，未启用
-runtime 的 ordinary 任务继续使用轻量闭环。
+以下收口链适用于 Coordinate-managed。Standalone runtime 按自身 lifecycle 收口。`github-first` 按项目的
+Issue/PR 流程收口，high-risk 任务按上面的安全不变量留证。
 
 1. **Completion**：由持有相应 authority 的 Operator 经 Coordinate lifecycle 完成当前
    task/assignment 的收口，保留现有 assignment/lease、reviewer、plan/packet freshness

@@ -10,7 +10,7 @@
 2. 当前 handoff（如处于 agent 交接状态）。
 3. 最终 reviewer verdict（`approved` / `changes_requested` / `blocked`）。
 4. 最终 receipt / closeout。
-5. 一个事件索引，用于快速定位历史事件和归档证据。
+5. 项目已有的历史证据索引，按 profile 选择 Issue/PR 链接或 runtime 事件记录。
 
 `current/*` 只是可选指针/恢复缓存，不是 active authority 本身。以下对象必须进入 archive / index：provider JSONL / 多 provider 原始记录、历史轮次或 superseded session 上下文、被取代的 packet/plan/review 版本、临时 scratch / 草稿 / 仅作证据的文件。
 
@@ -20,14 +20,18 @@
 
 ## Source Of Truth
 
-项目级稳定状态放在产品 repo 的精简 harness/docs：长期 scope 和 non-goals、architecture、
-domain decisions、公开 runbook，以及 Coordinate 当前真实消费的最小 checklist/locator。
-task-scoped **过程材料**（bootstrap、review、handoff、verdict、receipt 与 archive index）可以放在
-独立私有 task artifact repo（由 skill/operator 消费，Coordinate runtime 不感知）。运行时 lease/event
-按 deployment profile 分别进入 Standalone 文件或 Coordinate DB。
+`deployment_profile` 支持 `github-first`、`standalone`、`coordinate-managed`，旧配置缺省兼容 `standalone`。
+产品 repo 保留精简的项目规范，包括长期 scope、架构/领域决策、`progress.md` 和已有 runbook。
+任务过程材料可存放在项目选定的私有工件仓库，通过任务权威中的 locator 恢复。
 
 **active canonical plan 的位置按部署形态区分（不要混淆 policy 与 capability）**：
+- **`github-first`** 以 GitHub Issues/PRs 保存任务状态和公开协作事实。需要独立计划、备份哈希、审查或执行回执时，
+  在任务级目录留证，从 Issue/PR 链接可共享的证据或 locator。新项目无需创建 `harness-checklist.json`、
+  `events.jsonl`、`current/*`、`harnessctl` 或四种 packet。需要显式声明 profile、保存验证命令或对少量核心目录
+  启用基于 `record.path` 的 `consistency` 时才添加 `harness-config.json`。
+  已有本地账本可按[从 Standalone 毕业或降级到 github-first](runtime-setup.md#从-standalone-毕业或降级到-github-first)退役。
 - **Coordinate-managed**：
+  - Coordinate DB 持有 assignment、lease 和 receipt 权威，产品 repo 保留其实际消费的最小 checklist/locator。
   - **operator policy（本项目采用）**：active canonical plan 留在产品 workspace 内。Coordinate 的
     split-operation `plan_doc` 要求 POSIX workspace-relative、可 hash（见 coordinate-operator skill）。
     外部 task artifact repo 只存该 task 的**过程材料**，不存 active plan 正文，不形成第二份 canonical。
@@ -36,13 +40,14 @@ task-scoped **过程材料**（bootstrap、review、handoff、verdict、receipt 
     （`init_file_harness` 直接 mkdir、不做 containment 拒绝）。本项目选择不利用该 capability 外置 active
     plan；若未来要用，须先完成 `artifact_root` 完整 contract design 并明确边界。不要把"本项目 policy"
     误写成"Coordinate 不支持 external root"。
-- **Standalone（无 Coordinate runtime）**：active canonical plan 可以放在选定的 task artifact root
+- **Standalone** 显式启用本地账本时，将 checklist、lease 和事件保存在本地文件。active canonical plan 可以放在选定的 task artifact root
   （co-located 或独立私有 repo）；一个任务只选一个 canonical root。
 
 任务级状态（当前 slice 的 step-by-step plan、临时 findings、当天 tactical progress）放在该形态对应的
 active plan 位置。产品 repo 与外部 artifact repo 不得同时维护同一份 active plan 正文。
 
-如果两套系统同时存在，不要把同一个事实重复维护两遍。当前任务完成后，把稳定结果摘要写回 harness 的 `progress.md`，并更新当前 checklist；详细执行轨迹留在 task plan。机器可读状态由脚本从长期文件派生，不要手写维护第三份事实。
+任务完成后，把稳定结果摘要写回 `progress.md`，在项目选定的任务权威中收口。详细执行轨迹留在任务材料中。
+已启用 runtime 的机器可读状态由相应工具派生。
 
 Coordinate-managed 的 fallback/export 是过程证据与恢复材料，应引用原 task/assignment
 的权威 locator，并在现有 handoff 中保存 [恢复交接](workflow.md#managed-completion-and-fallback-recovery)。
@@ -50,7 +55,7 @@ Coordinate-managed 的 fallback/export 是过程证据与恢复材料，应引�
 reconcile 与 audit 的证据按既定 task-scoped 布局保留，各自记录覆盖范围；恢复时读取
 Coordinate 权威状态核验，不维护第二份运行账本。
 
-推荐 source of truth 划分：
+已启用文件 runtime 时使用以下文件分工。
 
 - `harness-checklist.json`（新默认；legacy 名 `mvp-checklist.json` 兼容）: coarse status、priority、owner、lease、workflow、acceptance、verification、artifact path、review decision。
 - `tasks/<item-id>/plan.md`: 默认布局中单个 item 的 canonical plan。
@@ -112,7 +117,7 @@ writer 时使用 path-scoped commit 即可；多个项目同时写入时，为�
 稳定产品规范优先复用 repo 内已有 `docs/`、`plans/`、`specs/` 或 `adr/`；task-scoped 材料写入
 唯一选定的 artifact root。没有 split-storage 决策时继续使用 co-located layout，不自行创建第二套。
 
-Co-located layout 示例：
+以下是启用 Standalone 文件账本后的 co-located layout 示例。`github-first` 使用上面的轻量布局。
 
 ```text
 docs/project-harness/
@@ -149,7 +154,7 @@ split layout 中不要机械复制上述整棵目录：repo-local 只留稳定�
 
 ## 任务级材料
 
-high-risk 或显式需要跨 session 自动恢复时，可以在唯一选定的 task artifact root 下增加：
+`github-first` 的 high-risk 证据留在唯一选定的任务级目录，关联 Issue/PR。以下布局用于已启用 runtime 的恢复与 packet 工作流。
 
 ```text
 current/
@@ -175,6 +180,7 @@ tasks/
   fallback/export。
 
 active canonical plan 的写位置按部署形态区分：
+- **`github-first`** 从 Issue/PR 定位需要的任务计划，沿用项目已有的 task-scoped 存储位置。
 - **Standalone**：无 locator 时，`start` 使用 `<harness-root>/tasks/<item-id>/plan.md`。选用外部工件库时，先在选定位置创建正文，再用 `--plan` 登记该文件。
 - **Coordinate-managed**：active plan 正文留在产品 workspace 内（split-operation `plan_doc` 要求
   workspace-relative）；`<artifact-root>/tasks/<item-id>/` 只放该 task 的过程材料，不放 active plan 正文。

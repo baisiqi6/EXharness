@@ -48,6 +48,9 @@
 关键组可以将 `block_at` 设为 1。缺 coverage、disabled 或坏配置时，显式新检查不返回 passed。
 旧 `validate` 的 warning-only 兼容语义保持。配置只登记关系，不复制任务状态、计划正文或 owner。
 
+当 `deployment_profile` 为 `github-first` 时，覆盖组仅支持 `record.path`，一致性检查跳过本地
+checklist 及其 handoff 校验。此模式停用 `reconcile --item`。
+
 ## 四个入口与快照
 
 ```sh

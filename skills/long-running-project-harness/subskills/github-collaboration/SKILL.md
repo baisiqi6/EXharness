@@ -5,8 +5,7 @@ description: Apply the EXharness GitHub collaboration profile before implementat
 
 # GitHub 协作 profile
 
-本模块是 EXharness GitHub 协作前置检查的唯一规范。父入口、session prompt 和开工模板引用
-本模块，不各自复制一份认领规则。
+本模块定义 EXharness GitHub 协作的前置检查和认领规则，供父入口、session prompt 和开工模板引用。
 
 ## 适用条件与轻量例外
 
@@ -55,6 +54,11 @@ provenance 仅说明实际来源，不产生 mutation authority。详细 plan/re
 GitHub Issue 保存需求、repo-scoped identity 和 cooperative claim，PR 保存代码、CI 与 review。
 它们不提供数据库级 hard lock；认领后仍需处理并发和新的远端变化。
 
+- **`github-first`** 以 Issues/PRs 为任务权威，ordinary 和 high-risk 均在此协调。high-risk 保留任务级独立方案、
+  备份哈希、审查与执行回执。新项目无需创建本地 `harness-checklist.json`、`events.jsonl`、`current/*`、`harnessctl`
+  或四种 packet。`harness-config.json` 可省略，仅在声明 profile、配置验证命令或按需对少量核心目录运行
+  `consistency` 时加入。漂移检查与 PR 检查默认关闭。已有文件账本见
+  [从 Standalone 毕业或降级到 github-first](../../references/runtime-setup.md#从-standalone-毕业或降级到-github-first)。
 - **Standalone**：需要 item 时使用 `harnessctl add-item` / `update-item`，已有 runtime 的
   accept/start/lease/closeout 仍按 [workflow](../../references/workflow.md) 执行。
 - **Coordinate-managed**：GitHub 认领与 runtime assignment 各自满足；使用 Coordinate 的
@@ -62,7 +66,10 @@ GitHub Issue 保存需求、repo-scoped identity 和 cooperative claim，PR 保�
   或 receipt。实际操作按已安装的 `coordinate-operator` 对应模块；模块不可用时报告缺口，
   不退回未经授权的 Standalone mutation。
 
-分支中的 checklist 是 merge candidate；main 上的 checklist 是已接受的 canonical snapshot。
+三种 `deployment_profile` 平级，配置缺省时实例脚本兼容 `standalone`。GitHub 协作规则也适用于
+使用文件 runtime 或 Coordinate runtime 的 GitHub 项目。
+
+使用文件账本时，分支中的 checklist 是 merge candidate，main 上的 checklist 是已接受的 canonical snapshot。
 其他 clone 的工作状态以远端 Issue/PR 与相应 runtime authority 核验，不把本地副本当全局锁。
 
 合并时，两个不同 Issue 的节点可以共存；Git 无文本冲突也仍需 validator 检查 duplicate ID。

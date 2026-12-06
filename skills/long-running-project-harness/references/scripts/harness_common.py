@@ -25,7 +25,7 @@ DEFAULT_LEASE_TTL_MINUTES = 120
 
 CHECKLIST_NEW_NAME = "harness-checklist.json"
 CHECKLIST_LEGACY_NAME = "mvp-checklist.json"
-ALLOWED_DEPLOYMENT_PROFILES = {"standalone", "coordinate-managed"}
+ALLOWED_DEPLOYMENT_PROFILES = {"github-first", "standalone", "coordinate-managed"}
 WORKFLOW_MODES = {"ordinary", "high-risk"}
 
 # Derived-artifact freshness contract (issue #7): verdict packets and the
@@ -186,7 +186,17 @@ def checklist_path() -> Path:
     return resolve_checklist(purpose="read").path
 
 
+def reject_github_first_checklist(action: str) -> None:
+    """Fail closed on local checklist workflows/mutations under github-first."""
+    if deployment_profile() == "github-first":
+        fail(
+            f"{action} is disabled under deployment_profile=github-first; "
+            "track tasks in GitHub Issues/PRs rather than a local checklist."
+        )
+
+
 def load_checklist() -> dict[str, Any]:
+    reject_github_first_checklist("local checklist workflow")
     return read_json(resolve_checklist(purpose="read").path)
 
 
@@ -202,12 +212,18 @@ def deployment_profile(config: dict[str, Any] | None = None) -> str:
 
 
 def require_standalone_mutation(config: dict[str, Any] | None = None) -> None:
-    """Bare add/update-item mutations fail closed under coordinate-managed."""
-    if deployment_profile(config) != "standalone":
+    """Allow bare add/update-item mutations only under standalone."""
+    profile = deployment_profile(config)
+    if profile == "coordinate-managed":
         fail(
             "add-item/update-item are disabled under "
             "deployment_profile=coordinate-managed; register or update "
             "checklist items through the Coordinate entry point."
+        )
+    if profile == "github-first":
+        fail(
+            "add-item/update-item are disabled under deployment_profile=github-first; "
+            "track tasks in GitHub Issues/PRs rather than a local checklist."
         )
 
 
@@ -493,6 +509,7 @@ def mutate_checklist(
     atomic write. Any failure before the commit point leaves the original
     bytes untouched.
     """
+    reject_github_first_checklist("local checklist mutation")
     resolved = resolve_checklist(purpose=purpose)
     original_bytes = resolved.path.read_bytes()
     try:

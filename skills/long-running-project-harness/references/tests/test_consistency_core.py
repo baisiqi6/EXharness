@@ -179,6 +179,30 @@ class ConsistencyCoreTests(unittest.TestCase):
         self.write('docs/project-harness/harness-checklist.json', '{"items": []}')
         self.assertIn('CHECKLIST_AMBIGUOUS', self.codes(self.report()))
 
+    def test_github_first_path_record_ignores_pending_checklist_handoff(self):
+        self.write('docs/project-harness/harness-checklist.json', json.dumps({'items': [
+            {'id': 'task-one', 'status': 'doing', 'plan_path': 'docs/module.md',
+             'workflow': {'status': 'handoff_requested', 'handoff_target': 'next'}}]}))
+        self.assertIn('handoff-unavailable', self.codes(self.report()))
+
+        self.config['deployment_profile'] = 'github-first'
+        self.save_config()
+        report = self.report()
+        self.assertEqual(report['exit_code'], 0, report)
+        self.assertEqual(report['authority_profile'], 'github-first')
+        self.assertEqual(self.group(report)['record_path'], 'docs/module.md')
+
+    def test_github_first_rejects_item_record(self):
+        self.config['deployment_profile'] = 'github-first'
+        self.config['coverage']['groups'][0]['record'] = {'item': 'task-one'}
+        self.save_config()
+        self.write('docs/project-harness/harness-checklist.json', json.dumps({'items': [
+            {'id': 'task-one', 'plan_path': 'docs/module.md'}]}))
+
+        report = self.report()
+        self.assertEqual(report['exit_code'], 1, report)
+        self.assertIn('CONFIG_INVALID', self.codes(report))
+
     def test_item_conflicting_locators_fail_closed(self):
         self.config['coverage']['groups'][0]['record'] = {'item': 'task-one'}
         self.save_config()
@@ -240,6 +264,27 @@ class ConsistencyCoreTests(unittest.TestCase):
         self.write('src/a.py', 'a=3')
         self.assertIn('BASELINE_STALE', self.codes(self.report()))
         self.assertFalse(any(f.get('suppressed') for f in self.report()['findings']))
+
+    def test_github_first_baseline_suppresses_historical_review_debt(self):
+        self.config['deployment_profile'] = 'github-first'
+        self.config['coverage']['defaults']['block_at'] = 1
+        self.save_config()
+        self.write('src/a.py', 'a = 2\n')
+        origin = self.commit('github-first review debt')
+        before = self.report(origin, apply_baseline=False)
+        self.assertEqual(before['exit_code'], 1, before)
+        debt = next(f for f in before['findings'] if f['code'] == 'REVIEW_DEBT')
+        entry = {k: debt[k] for k in ('fingerprint', 'code', 'group', 'path', 'evidence')}
+        self.config['coverage']['baseline'] = 'docs/baseline.json'
+        self.save_config()
+        self.write('docs/baseline.json', json.dumps({'version': 1, 'origin': origin, 'entries': [entry]}))
+
+        report = self.report()
+        self.assertEqual(report['exit_code'], 0, report)
+        self.assertNotIn('BASELINE_INCOMPLETE', self.codes(report))
+        finding = next(f for f in report['findings'] if f['fingerprint'] == debt['fingerprint'])
+        self.assertTrue(finding['suppressed'])
+        self.assertEqual(finding['baseline_origin'], origin)
 
     def test_external_record_without_fixed_caller_evidence_is_incomplete(self):
         self.config['coverage']['groups'][0]['record'] = {'item': 'task-one'}

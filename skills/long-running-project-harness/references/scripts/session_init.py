@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic session bootstrap.
 
-Runs: state refresh -> checklist validation -> configured regression checks.
+Runs configured regression checks after state refresh and checklist validation
+for checklist-backed profiles. GitHub-first skips those state and validation steps.
 Commands come from harness-config.json when present, with package.json fallback
 in build_harness_state.py.
 
@@ -21,8 +22,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from build_harness_state import build_state, write_state
-from harness_common import load_config, project_root, rel, resolve_checklist
+from build_harness_state import build_state, detect_commands, write_state
+from harness_common import deployment_profile, load_config, project_root, rel, resolve_checklist
 
 BRANCH_PREFIX = "refs/heads/"
 
@@ -329,27 +330,39 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    state = build_state()
-    state_path = write_state(state)
-    print_summary(state)
-    root = project_root()
     config = load_config()
-    current_item = state.get("current_item") or {}
-    workflow = current_item.get("workflow") or {}
-    item_branch = workflow.get("branch") if isinstance(workflow, dict) else None
+    profile = deployment_profile(config)
+    root = project_root()
+    if profile == "github-first":
+        print("=== Session Init ===", flush=True)
+        print("Deployment profile: github-first", flush=True)
+        print("Task authority: GitHub Issues/PRs", flush=True)
+        item_branch = None
+        commands = {
+            name: command for name, command in detect_commands(None).items()
+            if name not in {"state", "session_init", "validate_checklist"}
+        }
+    else:
+        state = build_state()
+        state_path = write_state(state)
+        print_summary(state)
+        current_item = state.get("current_item") or {}
+        workflow = current_item.get("workflow") or {}
+        item_branch = workflow.get("branch") if isinstance(workflow, dict) else None
+        commands = state.get("commands", {})
+
     worktree_lines = worktree_report(root, item_branch, config)
     if worktree_lines:
         print("--- Worktree Discovery (read-only) ---", flush=True)
         for line in worktree_lines:
             print(line, flush=True)
     print("", flush=True)
-    print(f"Harness state refreshed: {state_path}", flush=True)
-    print("", flush=True)
+    if profile != "github-first":
+        print(f"Harness state refreshed: {state_path}", flush=True)
+        print("", flush=True)
 
     failures: list[str] = []
-    commands = state.get("commands", {})
-
-    if not args.skip_checklist:
+    if profile != "github-first" and not args.skip_checklist:
         resolved = resolve_checklist(purpose="read")
         checklist_command = (
             f"{sys.executable} {{SCRIPTS_DIR}}/validate_checklist.py "

@@ -176,6 +176,35 @@ class ConsistencyHandoffTests(unittest.TestCase):
         self.assertEqual(self.state(), before)
         self.assertEqual((self.harness / "events.jsonl").read_bytes(), events)
 
+    def test_github_first_handoff_is_disabled_with_or_without_coverage(self):
+        path = self.harness / "harness-config.json"
+        config = json.loads(path.read_text())
+        config["deployment_profile"] = "github-first"
+        before = self.state()
+        for coverage_enabled in (True, False):
+            with self.subTest(coverage_enabled=coverage_enabled):
+                config["coverage"]["enabled"] = coverage_enabled
+                fixtures.write_json(path, config)
+                result = self.run_script("prepare_handoff_packet.py", "--item", "task-a", "--target", "receiver")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("deployment_profile=github-first", result.stderr)
+                self.assertIn("GitHub Issues/PRs", result.stderr)
+                self.assertEqual(self.state(), before)
+                self.assertFalse((self.harness / "events.jsonl").exists())
+                self.assertEqual(list(self.harness.rglob("handoff*.md")), [])
+
+    def test_github_first_rejects_accepting_legacy_pending_handoff(self):
+        self.handoff()
+        path = self.harness / "harness-config.json"
+        fixtures.write_json(path, {"deployment_profile": "github-first"})
+        before = self.state()
+        events = (self.harness / "events.jsonl").read_bytes()
+        result = self.accept()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("GitHub Issues/PRs", result.stderr)
+        self.assertEqual(self.state(), before)
+        self.assertEqual((self.harness / "events.jsonl").read_bytes(), events)
+
     def test_refresh_cannot_drop_original_source_groups(self):
         self.handoff()
         path = self.harness / "harness-config.json"

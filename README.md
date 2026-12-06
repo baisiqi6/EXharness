@@ -13,7 +13,7 @@
 - **运行时 harness（agent harness）——负责「模型能做什么」。** 它就是通称的 agent 本体：给 bash、edit 等工具，让模型拥有几乎无所不能的原生执行能力；再给 MCP、插件等外部接入，生怕模型的手触及不到任何一个地方。沙箱等安全围栏也会配备，但同样服务于这个「全面」前提。Claude Code、Codex、ZCode、DeepSeek Harness 等均属此层。
 - **治理 harness（protocol harness）——负责「该怎么做」。** 包裹运行时的约束系统：校验、门禁、账本、不变量、fail-closed。它不扩大模型的能力，只判定行为的合法与完备。本仓库（EXharness）、ProjectWiki 的 checker、CI ruleset 等属此层。
 
-判别一个组件在哪层：它给模型新能力，还是给行为设关卡？模型在它里面跑，还是 agent 在它下面被审？两层可以嵌套组合——治理 harness 可以同时骑在多个运行时 harness 之上（本仓库的校验器即同时服务 standalone 与 Coordinate-managed 两种运行时；T3 Code 的口号 "a harness for your AI harnesses" 说的正是这种嵌套）。
+判别一个组件在哪层：它给模型新能力，还是给行为设关卡？模型在它里面跑，还是 agent 在它下面被审？两层可以嵌套组合（T3 Code 的口号 "a harness for your AI harnesses" 说的正是这种嵌套）。
 
 **与沙箱层的边界**：沙箱治理与逃逸对抗是另一个深刻且持久的问题域，管的是「模型被物理关在哪里、关不关得住」。治理 harness 不涉及也不与之耦合——即使没有任何沙箱，校验、门禁与账本依然成立；沙箱的存在与否，也不改变治理层对「该怎么做」的判定。
 
@@ -25,13 +25,19 @@
 
 核心原则很简单：**对话上下文是临时内存，项目文件是长期记忆**。重要决策、已接受范围、明确不做的范围、实现进展和验证结果，都应该落到仓库里的项目文件中，而不是只留在某个还活着的 session 里。
 
-核心能力：
+按任务权威选择三个平级的 `deployment_profile`。
 
-- **项目记忆**：`scope.md`（长期目标 + non-goals）、`architecture.md`、`domain-model.md`、`runbook.md` 等稳定规范，加上 `harness-checklist.json` 的机器可读任务状态（legacy 名 `mvp-checklist.json` 继续兼容）。
-- **任务追踪**：每个任务有唯一计划（默认 `tasks/<item-id>/plan.md`） 和 task-scoped evidence（bootstrap、review、handoff、verdict、receipt），不会被后续任务覆盖。
-- **多 agent 协作协议**：operator / worker / reviewer 显式分工，handoff / review / blocker / closeout packet 让交接可定位、可审计；`events.jsonl` 追加记录关键事件。
-- **GitHub-backed 团队协作**：直接复用 Issue identity、assignee、branch/worktree 与 PR；EXharness 负责计划、执行、验证和恢复，不再造 issue tracker 或 distributed lock。
-- **薄运行层**：`harnessctl` 命令、checklist 校验、状态派生、packet 生成、本地 owner/lease 护栏、确定性 session init——减少人工搬运，但不取代你的判断。
+- **`github-first`** 是成熟 GitHub 项目的轻量档。Issues/PRs 承载任务权威，仓库维护精简的 `AGENTS.md`、
+  架构/领域地图和 `progress.md`。无需初始化本地 checklist、`events.jsonl`、`current/*`、`harnessctl`
+  或四种 packet。可按需启用 `consistency` 和 PR 检查，两者默认关闭。
+- **`standalone`** 适用于无 GitHub、纯离线长项目或希望显式启用文件账本的早期项目。通过 `harnessctl`
+  管理 `harness-checklist.json`（兼容 `mvp-checklist.json`）、本地 owner/lease、事件和 handoff/review/blocker/closeout packet。
+  旧脚本配置缺省兼容此 profile。
+- **`coordinate-managed`** 由 Coordinate DB 持有 assignment、lease 和 receipt 权威，按受控流程推进。
+
+三个 profile 均按风险选择执行要求。高风险任务保存独立方案、备份与回滚路径、独立审查、有界用户授权和可核验回执，
+并分别记录测试、审查、授权、合并、部署与平台验收。`github-first` 从 Issue/PR 关联这些任务级证据。已有文件账本的项目可按
+[从 Standalone 毕业或降级到 github-first](skills/long-running-project-harness/references/runtime-setup.md#从-standalone-毕业或降级到-github-first)切换。
 
 这个 skill 借鉴的是"持久化文件、checklist、progress log、git checkpoint、deterministic session init"这类通用 harness 方法，而不是任何外部框架的代码、prompt、文件结构或命名约定。
 
@@ -103,7 +109,9 @@ Karpathy 指南与设计模式是可选的专项能力。四项版、七项扩�
 
 | 需求 | 最小组合 |
 |---|---|
-| 当前 agent 直接开发，只需要持久计划、SDD/TDD、审查和测试纪律 | `long-running-project-harness` |
+| 成熟 GitHub 项目，用 Issues/PRs 管理任务并按风险留证 | `long-running-project-harness` 的 `github-first` |
+| 无 GitHub、纯离线或早期项目，需要本地任务账本和跨会话恢复 | `long-running-project-harness` 的 `standalone` |
+| 当前 agent 直接开发，只需要持久计划、审查和测试纪律 | `long-running-project-harness` 的最小协议 |
 | 选择工程方法、按需接入个人规范或处理多个规范的实际冲突 | `coding-orchestrator` |
 | 需要 durable job、任务状态、事件、审查记录和可恢复流程 | EXharness + Coordinate |
 | 需要系统自动调用 agent CLI、恢复 provider session 或跨宿主机执行 | EXharness + Coordinate + MultiNexus `agentd/adapters` |
@@ -243,6 +251,8 @@ GitHub required check 的配置由项目维护者显式启用，测试矩阵通�
 `long-running-project-harness` 的运行层测试（只依赖 Python 标准库）：
 
 这些测试也覆盖主 skill 的 EXharness 触发描述、登记计划的读取、旧路径兼容和缺失计划的处理。
+`github-first` 覆盖无 checklist 的 `session-init`、以 `record.path` 运行 `drift`/`remind`，以及对 checklist
+登记与迁移、本地 handoff packet 和 `reconcile --item` 的拒绝。
 
 ```bash
 cd skills/long-running-project-harness
@@ -268,7 +278,7 @@ harnessctl migrate-checklist   # legacy 名 -> 新名，同目录 rename，不�
 
 规则：checklist 只有唯一 resolver（new-only / legacy-only 都完整可用；none / both fail closed，doctor
 只诊断 dual authority）；每个 mutation 都 validate-before/after 并 atomic 写入；`coordinate-managed`
-部署下裸 add/update fail closed；Standalone 允许 operator 明确选择的 external absolute plan locator
+部署下裸 add/update fail closed；`github-first` 停用本地 checklist 变更与生命周期/packet 命令；Standalone 允许 operator 明确选择的 external absolute plan locator
 （operator 选择，不是 containment 安全保证）。
 
 实例 runtime 的 `harnessctl validate` 还会 warning-only 检查当前恢复边界：`doing` item

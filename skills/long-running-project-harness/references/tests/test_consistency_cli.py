@@ -121,6 +121,54 @@ class ConsistencyCliTests(unittest.TestCase):
         self.assertEqual(self.git('status', '--porcelain'), before)
         self.assertFalse((self.repo / 'docs/project-harness/harness-state.json').exists())
 
+    def test_github_first_checks_path_records_without_checklist(self):
+        self.config['deployment_profile'] = 'github-first'
+        self.config['coverage']['groups'][0]['record'] = {'path': RECORD}
+        self.write_json(CONFIG, self.config)
+        (self.repo / CHECKLIST).unlink()
+        self.base = self.commit('adopt github-first with a path-based record')
+
+        for action in ('drift', 'remind'):
+            with self.subTest(action=action):
+                report = self.report(action)
+                self.assertEqual(report['exit_code'], 0, report)
+                self.assertEqual(report['authority_profile'], 'github-first')
+                self.assertEqual(report['groups'][0]['record_path'], RECORD)
+
+        self.write('src/code.py', 'value = 1\n')
+        self.assertIn('REVIEW_DEBT', self.codes(self.report('drift')))
+        tip = self.commit('change governed code without review proof')
+        committed = self.report('remind', *self.ci_args(tip))
+        self.assertIn('REVIEW_DEBT', self.codes(committed))
+        debt = next(f for f in committed['findings'] if f['code'] == 'REVIEW_DEBT')
+
+        output = self.repo / 'baseline.json'
+        exported = self.report('baseline', '--base', tip, '--fingerprint', debt['fingerprint'],
+                               '--output', str(output))
+        self.assertEqual(exported['exit_code'], 0, exported)
+        self.assertTrue(exported['baseline_exported'])
+        self.config['coverage']['baseline'] = 'baseline.json'
+        self.write_json(CONFIG, self.config)
+        report = self.report('drift')
+        self.assertEqual(report['exit_code'], 0, report)
+        finding = next(f for f in report['findings'] if f['fingerprint'] == debt['fingerprint'])
+        self.assertTrue(finding['suppressed'])
+
+        target = self.repo / 'draft.json'
+        report = self.report('reconcile', '--item', 'task-1', '--output', str(target))
+        self.assertEqual(report['exit_code'], 2, report)
+        self.assertIn('reconcile --item is only for local checklist items', report['findings'][0]['message'])
+        self.assertIn('github-first', report['findings'][0]['message'])
+        self.assertFalse(target.exists())
+
+    def test_github_first_rejects_checklist_coverage_even_if_checklist_remains(self):
+        self.config['deployment_profile'] = 'github-first'
+        self.write_json(CONFIG, self.config)
+        report = self.report('drift')
+        self.assertEqual(report['exit_code'], 1, report)
+        self.assertIn('CONFIG_INVALID', self.codes(report))
+        self.assertIn('record.path', report['findings'][0]['message'])
+
     def test_staged_config_does_not_borrow_unstaged_repair(self):
         self.config['coverage']['enabled'] = False
         self.write_json(CONFIG, self.config)

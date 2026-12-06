@@ -383,8 +383,8 @@ def evaluate(repo, snapshot, config_path, *, policy=None, history_tip=None,
             return _result(snapshot, findings, reports)
         cov = load_coverage({'coverage': policy}) if policy is not None else candidate
         profile = config.get('deployment_profile', 'standalone') if authority_profile is None else authority_profile
-        if profile not in ('standalone', 'coordinate-managed'):
-            raise CoverageError('deployment authority profile must be standalone or coordinate-managed')
+        if profile not in ('github-first', 'standalone', 'coordinate-managed'):
+            raise CoverageError('deployment authority profile must be github-first, standalone, or coordinate-managed')
         config = dict(config, deployment_profile=profile)
         # Candidate schema is validated first. Additions may share one formal
         # document with locked groups without changing those groups' duties.
@@ -415,6 +415,11 @@ def evaluate(repo, snapshot, config_path, *, policy=None, history_tip=None,
                   'item': group['record'].get('item'), 'debt': None, 'checkpoint': None,
                   'history_changes': [], 'pending': False, 'review_valid': False, 'checkpoint_evidence': None}
         reports.append(report)
+        if group['record'].get('item') and profile == 'github-first':
+            add('CONFIG_INVALID', 'error', gid, config_path, {'item': group['record']['item']},
+                'deployment_profile=github-first requires record.path for consistency coverage.',
+                action='Replace record.item with record.path in coverage.groups.')
+            continue
         try:
             locator, item = _record_locator(repo, snapshot, config_path, group)
             report['record_path'] = locator
@@ -564,7 +569,7 @@ def evaluate(repo, snapshot, config_path, *, policy=None, history_tip=None,
         if _matches(path, cov['source_roots']) and not _matches(path, cov['exclude']) and path not in covered:
             add('SOURCE_UNCOVERED', 'error', path=path, evidence={'path': path, 'entry': _entry(entry)},
                 message='Source under a governed root has no coverage group.', action='Add an explicit source-to-record binding.')
-    if cov.get('handoff', True):
+    if cov.get('handoff', True) and profile != 'github-first':
         _handoffs(repo, snapshot, cov, config_path, config, external_records, add)
     if apply_baseline and candidate.get('baseline'):
         _baseline(repo, snapshot, config_path, cov, candidate['baseline'], tip, findings, add, external_records)

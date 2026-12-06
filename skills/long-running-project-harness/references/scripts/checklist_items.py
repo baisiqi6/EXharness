@@ -272,7 +272,13 @@ def do_update_item(args: argparse.Namespace) -> int:
 
 
 def do_migrate(args: argparse.Namespace) -> int:
-    if deployment_profile() != "standalone" and not args.ack_managed_profile:
+    profile = deployment_profile()
+    if profile == "github-first":
+        fail(
+            "migrate-checklist is disabled under deployment_profile=github-first; "
+            "track tasks in GitHub Issues/PRs."
+        )
+    if profile == "coordinate-managed" and not args.ack_managed_profile:
         fail(
             "migrate-checklist under deployment_profile=coordinate-managed "
             "requires --ack-managed-profile. Note: this flag is an "

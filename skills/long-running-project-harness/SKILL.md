@@ -56,6 +56,7 @@ description: Use when the user asks to use EXharness, requests a long-running pr
 | 当前动作 | 读取 |
 | --- | --- |
 | GitHub 多维护者/多宿主机开工、查重、认领、PR 交付 | [GitHub 协作](subskills/github-collaboration/SKILL.md) |
+| 多人维护仓库按需启用 PR ↔ Issue 关联检查 | [PR 关联检查](references/pr-issue-link-check.md) |
 | 模式选择、角色/委派、任务开始/恢复/阻塞/收口 | [workflow](references/workflow.md) |
 | 存储布局、canonical plan locator、跨 session 恢复与归档 | [storage-and-recovery](references/storage-and-recovery.md) |
 | 初始化或维护可选 runtime、session-init、脚本实例化 | [runtime-setup](references/runtime-setup.md) |

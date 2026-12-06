@@ -195,6 +195,9 @@ docs/project-harness/
 的语义查重、工作归属和认领核验；共享账号下要能区分平级 Operator。session prompt 与任务模板
 都回到该唯一规范，避免仅有本地 checklist 而没有跨 clone 可见的工作状态。
 
+多人维护仓库可显式启用 [PR ↔ Issue 关联 lint](skills/long-running-project-harness/references/pr-issue-link-check.md)，
+用独立的只读脚本检查引用语法。检查默认关闭，文档提供可复制的 GitHub Actions 样例。
+
 ordinary/high-risk、Standalone/Coordinate-managed、是否采用 GitHub 协作分别判断。普通单
 Operator、单 session、无协作或恢复需求的小任务保留轻量路径；GitHub 认领不取代 runtime
 assignment/lease/receipt。一端平台验收不替代另一端。
@@ -234,6 +237,9 @@ invoke-coding-agents）就够；只有出现 durable control-plane、托管 exec
 如果项目受外部产品启发，保持独立设计：可以用通用的产品目标和架构权衡，但不复制外部源码、API 形状、prompt、文档或测试。详细规则见 `skills/long-running-project-harness/references/clean-room-rules.md`。
 
 ## 验证
+
+`test_pr_issue_link.py` 覆盖 PR 关联 lint 的开关、配置和事件错误、引用匹配、豁免及输出。
+Linux、macOS 与 Windows CI 均运行该测试。
 
 ### 源码与工程记录一致性
 

@@ -369,6 +369,42 @@ class HarnessRuntimeTests(unittest.TestCase):
         self.assertIn("TEST_OK", result.stdout)
         self.assertNotIn("pnpm", result.stdout)
 
+    def test_github_first_session_init_runs_commands_without_checklist_or_state(self) -> None:
+        self.init_git_repo(self.project)
+        write_json(
+            self.harness / "harness-config.json",
+            {
+                "deployment_profile": "github-first",
+                "commands": {
+                    "test": f'"{sys.executable}" -c "print(\'TEST_OK\')"',
+                    "typecheck": f'"{sys.executable}" -c "print(\'TYPECHECK_OK\')"',
+                    "build": f'"{sys.executable}" -c "raise SystemExit(5)"',
+                },
+                "runtime": {
+                    "session_init_commands": ["test", "typecheck", "build", "validate_checklist"],
+                },
+            },
+        )
+
+        result = self.run_harness("session-init", "--skip-command", "build")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Deployment profile: github-first", result.stdout)
+        self.assertIn("GitHub Issues/PRs", result.stdout)
+        self.assertIn("Worktree Discovery (read-only)", result.stdout)
+        self.assertIn("branch=main", result.stdout)
+        self.assertLess(result.stdout.index("--- test ---"), result.stdout.index("--- typecheck ---"))
+        self.assertIn("\nTEST_OK\n", result.stdout)
+        self.assertIn("\nTYPECHECK_OK\n", result.stdout)
+        self.assertNotIn("Checklist Validation", result.stdout)
+
+        failed = self.run_harness("session-init", "--skip-tests", "--skip-typecheck")
+        self.assertEqual(failed.returncode, 1, failed.stdout + failed.stderr)
+        self.assertIn("Session init finished with failures:\n- build failed", failed.stdout)
+        self.assertNotIn("\nTEST_OK\n", failed.stdout)
+        self.assertNotIn("\nTYPECHECK_OK\n", failed.stdout)
+        for name in ("harness-checklist.json", "mvp-checklist.json", "harness-state.json", "events.jsonl"):
+            self.assertFalse((self.harness / name).exists(), name)
+
     def test_workflow_contract_is_readonly_without_checklist(self) -> None:
         before = sorted(p.relative_to(self.project).as_posix() for p in self.project.rglob("*"))
         result = self.run_harness("workflow-contract")
@@ -924,13 +960,47 @@ class HarnessRuntimeTests(unittest.TestCase):
         self.assertTrue((self.harness / "harness-checklist.json").exists())
         self.assertFalse((self.harness / "mvp-checklist.json").exists())
 
+    def test_github_first_blocks_checklist_mutations(self) -> None:
+        self.write_checklist([base_item("mvp-001")])
+        path = self.harness / "mvp-checklist.json"
+        original = path.read_bytes()
+        write_json(self.harness / "harness-config.json", {"deployment_profile": "github-first"})
+
+        for args, message in (
+            (("add-item", "mvp-002", "--title", "Two", "--acceptance", "Two."), "add-item/update-item are disabled"),
+            (("update-item", "mvp-001", "--title", "Renamed"), "add-item/update-item are disabled"),
+            (("migrate-checklist",), "migrate-checklist is disabled"),
+            (("migrate-checklist", "--ack-managed-profile"), "migrate-checklist is disabled"),
+            (("assign", "mvp-001", "worker", "sess-1"), "local checklist mutation is disabled"),
+            (("accept", "mvp-001", "worker", "sess-1"), "local checklist mutation is disabled"),
+            (("start", "mvp-001", "worker", "sess-1"), "local checklist workflow is disabled"),
+            (("review", "mvp-001", "reviewer"), "local checklist workflow is disabled"),
+            (("blocker", "mvp-001", "--reason", "blocked"), "local checklist workflow is disabled"),
+            (("closeout", "mvp-001", "reviewer"), "local checklist workflow is disabled"),
+            (("sync", "mvp-001"), "local checklist workflow is disabled"),
+        ):
+            with self.subTest(args=args):
+                result = self.run_harness(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertIn("deployment_profile=github-first", result.stderr)
+                self.assertIn("GitHub Issues/PRs", result.stderr)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertFalse((self.harness / "harness-checklist.json").exists())
+                self.assertFalse((self.harness / "events.jsonl").exists())
+                self.assertFalse((self.harness / "tasks" / "mvp-001" / "plan.md").exists())
+                self.assertEqual(list(self.harness.rglob("*packet*.md")), [])
+
     def test_invalid_deployment_profile_fails_closed(self) -> None:
         self.write_checklist([base_item("mvp-001")])
         write_json(self.harness / "harness-config.json", {"deployment_profile": "bogus"})
 
-        result = self.run_harness("add-item", "mvp-002", "--title", "Two", "--acceptance", "Two.")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("invalid deployment_profile", result.stderr)
+        for args in (("add-item", "mvp-002", "--title", "Two", "--acceptance", "Two."), ("session-init",)):
+            with self.subTest(args=args):
+                result = self.run_harness(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("invalid deployment_profile", result.stderr)
+        self.assertFalse((self.harness / "harness-state.json").exists())
 
     # ------------------------------------------------------------------
     # U1: add-item / update-item schema and plan locators

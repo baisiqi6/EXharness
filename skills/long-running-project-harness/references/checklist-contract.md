@@ -2,11 +2,17 @@
 
 仅在登记/修改 checklist、改变风险模式或排查 validator 时读取。开工顺序见 [workflow.md](workflow.md)，packet 新鲜度见 [events-and-packets.md](events-and-packets.md)。
 
+`deployment_profile` 支持 `github-first`、`standalone`、`coordinate-managed`，旧配置缺省兼容 `standalone`。
+本契约适用于 Standalone 文件账本和 Coordinate-managed 的受控文件流程。`github-first` 以 GitHub Issues/PRs
+为任务权威，无需 `harness-checklist.json`。`harness-config.json` 可省略，仅在显式声明 profile、配置验证命令或
+按需对少量核心目录运行 `consistency` 时使用。`github-first` 可用 `record.path` 指定检查记录，`reconcile --item`
+和本地 checklist handoff packet 停用。
+
 ## MVP Checklist 规则
 
 使用 JSON 维护 checklist，因为它容易 diff，也容易被 agent 稳定更新。
 
-**文件名权威规则**：新项目使用 `harness-checklist.json`；`mvp-checklist.json` 是 legacy 文件名，
+**文件名权威规则**适用于启用了文件账本的项目。新项目使用 `harness-checklist.json`，`mvp-checklist.json` 是 legacy 文件名，
 继续完整可用。runtime 只有唯一 resolver 决定当前 checklist：只有新名/只有旧名都正常读写；
 两者都没有或同时存在时 read/mutation fail closed（doctor 只诊断 dual authority，不宣布哪份
 active）。从旧名切换到新名运行 `harnessctl migrate-checklist`（同目录 rename，不改 bytes，不提交 Git）。
@@ -16,6 +22,7 @@ active）。从旧名切换到新名运行 `harnessctl migrate-checklist`（同�
 - `harnessctl add-item <id> --title <text> --acceptance <text> [--priority p0|p1|p2] [--plan <path>] [--dependency <id>]... [--handoff <text>] [--mode ordinary|high-risk]`：只创建 `todo` 节点，不创建 plan 文件、不自动 start、不写 lease/review/workflow 占位对象。`--plan` 文件必须已存在；`--mode` 会写入 mode-only workflow（`{"mode": ...}`）用于开工前显式分类，不传时保持 legacy 无 workflow shape。
 - `harnessctl update-item <id> [--title] [--acceptance] [--priority] [--plan] [--verification] [--handoff] [--add-dependency] [--remove-dependency] [--mode ordinary|high-risk]`：不能改 `status`/`owner`/`selected_in_session`/`lease`/`workflow.status`/`review.decision`；未触碰字段与未知兼容字段原样保留。`--mode` 是唯一 `workflow.mode` transition 入口。
 - 每个 mutation 都先校验 current、内存变更、再校验 candidate、atomic 写入；commit 前失败原 bytes 不变。
+- `deployment_profile=github-first` 下 `add-item`、`update-item`、`migrate-checklist` 以及本地 checklist 生命周期/packet 写入命令均拒绝执行。
 - `deployment_profile=coordinate-managed` 下裸 add/update fail closed（走 Coordinate 入口）；`migrate-checklist` 需要显式 `--ack-managed-profile`（只是防误操作确认，不是 authority token）。
 
 每个 item 至少包含：`id`、`title`、`status`（todo/doing/done/blocked）、`priority`（p0/p1/p2）、`owner`、`selected_in_session`、`updated_at`、`dependencies`、`blocked_by`、`blocked_reason`、`acceptance`、`verification`、`handoff`。

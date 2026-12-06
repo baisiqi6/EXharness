@@ -13,10 +13,16 @@ from harness_common import (
 
 
 PREFIX = "<!-- exharness-handoff "
+GITHUB_FIRST_HANDOFF_DISABLED = (
+    "Local checklist handoff packets are disabled under deployment_profile=github-first; "
+    "coordinate in GitHub Issues/PRs."
+)
 
 
 def enabled(config=None):
     config = load_config() if config is None else config
+    if config.get("deployment_profile") == "github-first":
+        fail(GITHUB_FIRST_HANDOFF_DISABLED)
     coverage = config.get("coverage")
     if coverage is None:
         return False
@@ -97,7 +103,10 @@ def render_binding(item, target, *, previous=None):
     from consistency_core import load_coverage
     from consistency_snapshot import GitRepo
     config = load_config()
-    if config.get("deployment_profile", "standalone") != "standalone":
+    profile = config.get("deployment_profile", "standalone")
+    if profile == "github-first":
+        fail(GITHUB_FIRST_HANDOFF_DISABLED)
+    if profile != "standalone":
         fail("managed handoff must use the existing Coordinate lifecycle entry point")
     coverage = load_coverage(config)
     plan = resolve_item_plan(item, require_exists=True)
@@ -147,11 +156,16 @@ def body_problems(raw, plan_bytes):
 
 
 def accept_problems(item, owner):
-    if not enabled() or item.get("workflow", {}).get("status") != "handoff_requested":
+    config = load_config()
+    pending = item.get("workflow", {}).get("status") == "handoff_requested"
+    profile = config.get("deployment_profile", "standalone")
+    if profile == "github-first":
+        return [GITHUB_FIRST_HANDOFF_DISABLED] if pending else []
+    if not enabled(config) or not pending:
         return []
     from consistency_core import load_coverage
     from consistency_snapshot import GitRepo, SnapshotError
-    if load_config().get("deployment_profile", "standalone") != "standalone":
+    if profile != "standalone":
         return ["managed handoff acceptance must use the existing Coordinate lifecycle entry point"]
     raw = item.get("artifacts", {}).get("handoff_packet")
     if not isinstance(raw, str) or not raw or ".." in Path(raw).parts:
@@ -163,7 +177,7 @@ def accept_problems(item, owner):
         plan = resolve_item_plan(item, require_exists=True)
         plan_bytes = plan.read_bytes()
         expected = _binding(item, owner, plan_bytes, rel(plan),
-                            GitRepo(project_root()).worktree(), load_coverage(load_config()))
+                            GitRepo(project_root()).worktree(), load_coverage(config))
         return binding_problems(item, owner, binding, expected) + body_problems(raw, plan_bytes)
     except (OSError, ValueError, UnicodeError, SnapshotError) as exc:
         return [f"handoff binding unavailable: {exc}; refresh or decline the handoff"]

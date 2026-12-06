@@ -349,6 +349,9 @@ def _make_draft(repo, args, config_path, report, snapshot):
         raise CliError('reconcile requires an explicit --item.')
     config = _read_json(snapshot, config_path)
     profile = config.get('deployment_profile', 'standalone')
+    if profile == 'github-first':
+        raise CliError('reconcile --item is only for local checklist items and is unavailable '
+                       'under deployment_profile=github-first.')
     gaps = {f['code'] for f in report.get('findings', []) if f['severity'] == 'incomplete'}
     if report['exit_code'] == 2 and not (profile == 'coordinate-managed' and gaps == {'MANAGED_AUTHORITY_UNVERIFIED'}):
         return None

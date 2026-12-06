@@ -54,6 +54,9 @@ provenance 仅说明实际来源，不产生 mutation authority。详细 plan/re
 GitHub Issue 保存需求、repo-scoped identity 和 cooperative claim，PR 保存代码、CI 与 review。
 它们不提供数据库级 hard lock；认领后仍需处理并发和新的远端变化。
 
+只有多人维护同一仓库时才按需启用默认关闭的 [PR ↔ Issue 关联检查](../../references/pr-issue-link-check.md)。
+该 lint 仅检查引用语法，不增加 GitHub API 调用、registry 或锁。
+
 - **`github-first`** 以 Issues/PRs 为任务权威，ordinary 和 high-risk 均在此协调。high-risk 保留任务级独立方案、
   备份哈希、审查与执行回执。新项目无需创建本地 `harness-checklist.json`、`events.jsonl`、`current/*`、`harnessctl`
   或四种 packet。`harness-config.json` 可省略，仅在声明 profile、配置验证命令或按需对少量核心目录运行

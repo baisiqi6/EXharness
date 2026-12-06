@@ -73,6 +73,9 @@
 
 模板见 [harness-config-template.json](harness-config-template.json)。不要在通用模板里硬编码 `pnpm`。
 
+[PR ↔ Issue 关联检查](pr-issue-link-check.md) 的 `check_pr_issue_link.py` 是可独立运行的可选脚本，
+只使用 Python 标准库，无需 `harnessctl` 或本地 checklist。
+
 ## 确定性 Session Init
 
 启用 Standalone 文件 runtime 后，可使用以下统一入口。

@@ -12,11 +12,14 @@
 4. 最终 receipt / closeout。
 5. 项目已有的历史证据索引，按 profile 选择 Issue/PR 链接或 runtime 事件记录。
 
-`current/*` 只是可选指针/恢复缓存，不是 active authority 本身。以下对象必须进入 archive / index：provider JSONL / 多 provider 原始记录、历史轮次或 superseded session 上下文、被取代的 packet/plan/review 版本、临时 scratch / 草稿 / 仅作证据的文件。
+`current/*` 只是可选指针/恢复缓存，不是 active authority 本身。历史轮次记录、被取代的 packet/plan/review 版本、临时 scratch 与草稿不得留在活跃导航中：已入产品 Git 的一次性过程材料按退役规则从工作树移除，未入 Git 的私有或大体积材料转入私有存储并按 retention 管理。
 
-## 归档与索引规则
+## 工作树退役、压缩与归档
 
-仅保留不可重建且审计/恢复必需的证据；冗余或可再生成证据可按 retention policy 真正删除。archive index 只记录保留证据的元数据和路径，不重复证据全文。新 session 不得把历史 JSONL 或旧 packet 当作当前决策权威。archive 不等于 deletion gate。
+- **工作树退役（Git 历史即无损归档）**：产品仓库工作树（`HEAD`）只服务于当前理解与下一步决策，不应充当只增不减的静态档案馆。已关闭任务的逐轮 `worker-r*` / `reviewer-r*`、探索草稿、一次性渲染/实验产物与过时评审快照，在收口并经项目授权后通过正常提交从工作树移除。Git 历史本身即永久无损归档，可随时通过 commit SHA 或 `git log` 追溯；无需在工作树内维护 `archive/index.md`，也不为此重写已推送的共享历史。
+- **`progress.md` 压缩**：当 `progress.md` 跨越阶段里程碑或篇幅明显淹没近期重点（例如超过约 200 行，仅作推荐触发信号而非硬性 lint 门禁）时，推荐将早期流水账折叠为 1 页里程碑总表并注明归档基线 commit SHA，正文只保留近期滚动记录与未清风险。
+- **活文档防分裂**：定期核查并合并重叠的 `scope`、`architecture`、`roadmap`、`domain` 文档，坚持单源事实；已被代码实现或后续决策取代的旧快照及时退役，避免新会话误把旧快照当作现役权威。
+- **私有/未入 Git 材料的保留与清理**：不进入产品 Git 的材料（原始 provider JSONL / session logs、本机备份、含环境或凭据上下文的回滚单与私有回执）仅保留不可重建且审计/恢复必需的最小集合；冗余或可再生成证据按 retention 规则定期清理。需要索引时，archive index 只记录保留证据的元数据和路径，不重复全文。新 session 不得把历史 JSONL 或旧 packet 当作当前决策权威。archive 不等于 deletion gate。
 
 ## Source Of Truth
 
@@ -26,7 +29,8 @@
 
 **active canonical plan 的位置按部署形态区分（不要混淆 policy 与 capability）**：
 - **`github-first`** 以 GitHub Issues/PRs 保存任务状态和公开协作事实。需要独立计划、备份哈希、审查或执行回执时，
-  在任务级目录留证，从 Issue/PR 链接可共享的证据或 locator。新项目无需创建 `harness-checklist.json`、
+  公开内容直接挂在 Issue/PR 或按需留存于产品仓库（完结后可随任务退役），仅不宜入产品 Git 的私密/大体积恢复材料放进
+  `$MYHARNESS_ROOT` 并在 Issue/PR 标注 locator。新项目无需创建 `harness-checklist.json`、
   `events.jsonl`、`current/*`、`harnessctl` 或四种 packet。需要显式声明 profile、保存验证命令或对少量核心目录
   启用基于 `record.path` 的 `consistency` 时才添加 `harness-config.json`。
   已有本地账本可按[从 Standalone 毕业或降级到 github-first](runtime-setup.md#从-standalone-毕业或降级到-github-first)退役。
@@ -80,7 +84,23 @@ assignment/event/反馈的证明。恢复时结合 `execution` 的当前租约�
 ### Storage layout
 
 默认 co-located layout 把稳定规范和 task files 放在同一个 repo harness root。若用户有专用私有
-harness artifact repo，可以使用 split layout：
+harness artifact repo（`$MYHARNESS_ROOT`），其职责按 `deployment_profile` 区分：
+
+- **`github-first` 边界**：任务状态、计划摘要、审查与公开收口事实已由 GitHub Issues / PRs 与产品仓库
+  Git 历史承载。`$MYHARNESS_ROOT/projects/<project_id>/` **仅承载不宜进入产品 Git 仓库的私密、大体积或本机恢复材料**
+  （例如含环境/凭据上下文的发布回滚清单、原始大体积 provider session logs、本机备份归档及必要的私有
+  high-risk 回执）。在 `github-first` 下**不再鼓励**于 `$MYHARNESS_ROOT` 维护平行的 `current.md`、
+  `tasks/` 或 `archive/index.md` 第二套任务目录，避免跨库漂移与手工同步成本。
+
+```text
+$MYHARNESS_ROOT/
+  projects/<project_id>/
+    project.md                 # 可选：repo identity 与私密/恢复边界，不复制产品规范
+    recovery/                  # 含环境信息的发布回滚单、本机备份归档、私有 high-risk 回执
+    logs/                      # 原始大体积 provider session logs / 临时诊断快照（按 retention 定期清理）
+```
+
+- **Standalone / Coordinate-managed 的 split layout**：需要把 task-scoped 过程材料外置到私有工件库时使用：
 
 ```text
 product-repo/
@@ -98,6 +118,7 @@ $MYHARNESS_ROOT/
 
 `$MYHARNESS_ROOT` 应通过配置或环境变量发现，不在通用 skill 中硬编码个人绝对路径。该仓库默认
 private；raw provider JSONL、session logs、DB backup、大型输出和 secret 不进入普通 Git history。
+`$MYHARNESS_ROOT` 内的过程日志、临时快照与过期备份应设定清晰的 retention（例如发布稳定并度过回滚窗口后清理可再生成快照，仅保留仍需审计或恢复的最小集合；删除前核对无未完结回滚依赖）。
 旧产品 commit 中的历史材料不会因迁移自动消失，默认不为此重写历史。
 
 ### Shared artifact repository Git isolation
@@ -145,7 +166,7 @@ docs/project-harness/
 
 这些文件要保持精简。`harness-state.json` 推荐由脚本生成，不建议手写维护。`events.jsonl` 只追加关键事件，事件应引用 artifact path，不把长计划或长审查全文复制进去。
 
-split layout 中不要机械复制上述整棵目录：repo-local 只留稳定规范和现有 runtime consumer 必需
+Standalone / Coordinate-managed 的 split layout 中不要机械复制上述整棵目录：repo-local 只留稳定规范和现有 runtime consumer 必需
 文件；task-scoped 过程材料（review、receipt、bootstrap、handoff、archive）与 task-scoped `current/`
 进入外部 artifact root。**active canonical plan 是否随之外置取决于形态**：Standalone 可以把
 `tasks/<id>/plan.md` 一起外置；Coordinate-managed 的 active plan 仍留产品 workspace（`plan_doc`
@@ -154,7 +175,8 @@ split layout 中不要机械复制上述整棵目录：repo-local 只留稳定�
 
 ## 任务级材料
 
-`github-first` 的 high-risk 证据留在唯一选定的任务级目录，关联 Issue/PR。以下布局用于已启用 runtime 的恢复与 packet 工作流。
+`github-first` 的公开 high-risk 方案与审查结论优先挂在 Issue/PR，仅将含环境/凭据上下文或大体积私有回执留在
+私有恢复位置（如 `$MYHARNESS_ROOT/projects/<project_id>/recovery/`）并在 Issue/PR 标注 locator；以下布局用于已启用 runtime 的恢复与 packet 工作流。
 
 ```text
 current/

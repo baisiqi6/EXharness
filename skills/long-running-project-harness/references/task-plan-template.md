@@ -33,8 +33,9 @@
 co-located layout 的 `<artifact-root>` 可以是 `docs/project-harness`；Standalone split layout 可以是
 `$MYHARNESS_ROOT/projects/<project_id>`（此时 active canonical plan 可放在此处）。**Coordinate-managed
 项目不适用此 split**：其 active canonical plan 必须留在产品 workspace（`plan_doc` 要求
-workspace-relative），`$MYHARNESS_ROOT` 只存该 task 的过程材料。同一任务只能选择一个 canonical root，
-不双写。当前 Coordinate 若要求 workspace-relative plan path，先保留 repo-local 兼容 locator，不用
+workspace-relative），`$MYHARNESS_ROOT` 只存该 task 的过程材料。**`github-first` 项目**通常直接以 GitHub
+Issue/PR 承载计划摘要，仅在需要私密、大体积或本机恢复材料时使用 `$MYHARNESS_ROOT`，不额外维护平行任务目录。
+同一任务只能选择一个 canonical root，不双写。当前 Coordinate 若要求 workspace-relative plan path，先保留 repo-local 兼容 locator，不用
 symlink 绕过。
 
 ```markdown

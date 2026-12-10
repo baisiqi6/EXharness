@@ -23,9 +23,10 @@
    写明新会话停止用 `harnessctl` 登记本地 item 或生成 packet，开工和收口从相应 Issue/PR 接续。
 3. 如保留 `harness-config.json` 来声明 profile、配置验证命令或检查少量关键目录，将 `deployment_profile`
    改为 `"github-first"`。按需启用 `consistency` 时，以 `record.path` 绑定现有文档，替换旧的 `record.item` 绑定。
-4. 按项目授权归档、标注退役或清理停更的 `harness-checklist.json`（含旧名 `mvp-checklist.json`）、`events.jsonl`、
-   `current/*`、派生状态和旧账本脚本。保留仍需审计或回滚的任务证据。核对新会话入口和现有自动化都指向 GitHub，
-   确认归档只供历史查询。
+4. **退役前校验（删除旧文档、旧任务目录或旧脚本前必查）**：
+   - **排查代码、报错文案与测试引用（完整路径 + 分段拼接路径）**：先用 `git grep` 排查源码、报错文案、样式注释、辅助脚本与测试是否硬编码引用待删路径；不要只搜完整路径（如 `docs/project-harness/tasks/`），还要同步排查 `path.join("docs", "project-harness", ...)` / `Path("docs") / "project-harness" / ...` 等**分段拼接路径**，防止误删仍在被生产代码或测试读取的 golden、manifest 或 fixture 资产。
+   - **同步清理 CI 与自动化绑定**：排查 `.github/workflows/` 及本地脚本中绑定的旧 `harnessctl validate` / `doctor` / `session-init` 或旧账本测试步骤，随迁移一并移除或切换为项目现役检查。
+5. **受控退役与全仓测试兜底**：再次确认无活跃 `doing` / active lease 且待删资产引用已清零后，按项目授权整套退役停更的 `harness-checklist.json`（含旧名 `mvp-checklist.json`）、`events.jsonl`、`current/*`、已完结的历史 `tasks/`、派生状态和旧账本脚本（保留仍在被代码消费或仍需审计/回滚的证据）。核对新会话入口与现有自动化都指向 GitHub；**清理后必须运行全仓测试**确认无断链或误删再提交，历史内容由 Git 历史自然保留。
 
 ## 运行层能力边界
 

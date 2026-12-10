@@ -10,10 +10,12 @@
 
 `deployment_profile` 支持 `github-first`、`standalone`、`coordinate-managed`，旧配置缺省兼容 `standalone`。
 `github-first` 在 `AGENTS.md` 声明 GitHub Issues/PRs 为任务权威，保留精简的架构/领域地图和 `progress.md`。
-high-risk 按需在任务级目录保存独立方案、备份哈希、审查与回执。新项目无需创建
-`harness-checklist.json`、`events.jsonl`、`current/*`、`harnessctl` 或四种 packet。
+high-risk 按需在任务级目录或私有位置保存独立方案、备份哈希、审查与回执。新项目无需创建
+`harness-checklist.json`、`events.jsonl`、`current/*`、`harnessctl` 或四种 packet。若同时使用
+`$MYHARNESS_ROOT`，`github-first` 下仅用于保存不宜入产品 Git 的私密、大体积或本机恢复材料（如含环境信息的回滚单、
+原始 provider session logs、本机备份），不额外维护平行的 `current.md` / `tasks/` / `archive/index.md`。
 
-以下结构是启用文件 runtime 后的 co-located layout 示例。split layout 把 task-scoped 过程材料（review、receipt、
+以下结构是启用文件 runtime 后的 co-located layout 示例。Standalone / Coordinate-managed 的 split layout 把 task-scoped 过程材料（review、receipt、
 bootstrap、handoff、archive）放到 `$MYHARNESS_ROOT/projects/<project_id>/`，产品 repo 只保留稳定规范
 及当前工具真实消费的最小状态/locator。**active canonical plan 是否随之外置取决于形态**：
 Standalone 可以把 active plan 一起放到 `$MYHARNESS_ROOT`；Coordinate-managed 的 active plan 仍留
@@ -247,6 +249,10 @@ Coordinate-managed 使用其 lifecycle 入口。保留项目已有 branch namesp
 
 ## progress.md
 
+当 `progress.md` 跨阶段里程碑或篇幅明显淹没近期重点（例如约 > 200 行）时，可将早期流水账折叠进下方的
+`Milestones (Compacted)` 总表并注明归档基线 commit SHA，只保留近期滚动记录（详见
+[storage-and-recovery.md](storage-and-recovery.md)）。
+
 ```markdown
 # Progress
 
@@ -259,8 +265,16 @@ Harness root:
 ## Source Of Truth
 
 - Project scope:
-- MVP checklist:
+- Task authority (GitHub Issues/PRs or checklist):
 - Tactical plan, if active:
+
+## Milestones (Compacted, optional)
+
+> Earlier detailed logs archived in Git history before commit `<sha>`.
+
+| Milestone | Scope / Outcome | Baseline Ref |
+| --- | --- | --- |
+| M1 | 简述阶段目标与落地结果 | `<commit-sha / PR>` |
 
 ## Session Log
 
@@ -268,7 +282,7 @@ Harness root:
 
 - Changed:
 - Verified:
-- Checklist:
+- Authority / Issue / Checklist:
 - Handoff:
 - Notes:
 

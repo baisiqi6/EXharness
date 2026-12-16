@@ -25,7 +25,10 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
    当前源码是否仍有缺陷，记录 base commit；不要只凭旧 Issue 描述选题。
 2. 同时检查精确 Issue 引用与语义标题/正文。用症状、配置名、函数名、错误文案分别搜索，
    不把多个词拼成一次零结果查询就结束。覆盖 open、closed-unmerged 和相关 recently merged
-   PR；记录最近合并的时间范围及理由，不能把 Issue 创建时间当作最早搜索边界。
+   PR（记录最近合并的时间范围及理由，不能把 Issue 创建时间当作最早搜索边界），同时补查两项
+   低成本盲区：① 用 `git ls-remote --heads <remote>` 按 Issue 编号或关键词快扫远端分支，
+   排查维护者或自动化 bot 已推送修复提交但尚未开 PR 的分支；② 核对 Issue 正文与评论中是否
+   已附带作者或他人的 fork compare / branch 链接。
 3. 查看相关命中的说明、讨论、changed files 与当前 head。对 owner 重叠项比较具体行为和
    修复范围；相同文件不等于重复，不同 Issue 也可能修同一问题。只有需要证明两份源码等同
    时才比较 exact blob；文件无 diff 不能代替所有相关行为的分析。
@@ -47,7 +50,7 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
 | 结论 | 适用情况与下一步 |
 | --- | --- |
 | `eligible_for_implementation` | 检查完整、当前缺陷仍在，未发现实质重复工作；记录搜索范围与判断理由，再按既有任务授权进入实现。 |
-| `blocked_by_existing_pr` | 活跃 PR 已覆盖拟交付范围；换候选或联系现有作者协作。 |
+| `blocked_by_existing_pr` | 活跃 PR、未开 PR 的远端修复分支或正文/评论已附带的现成 fork 分支已覆盖拟交付范围；换候选或联系现有作者协作。 |
 | `residual_value_only` | 已有主修复，但有明确剩余缺口；限定补充范围，优先交给已有作者吸收，不自动授权另开 PR。 |
 | `already_fixed` | 当前源码已消除拟修问题；停止原实现计划。 |
 | `incomplete` | 查询可靠性、覆盖或源码判断不足；列出缺口与下一动作，暂不进入独立实现/发布。 |
@@ -60,6 +63,8 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
 在现有 task artifact root 使用 `tasks/<item-id>/candidate-collision-check.md`，从唯一 canonical
 plan 链接它。无 checklist 的 ordinary 任务可放在已有任务证据目录，不因此强制创建 item。
 模板是可复制的字段约定，不创建新的计划权威或任务状态账本。每次刷新追加一个阶段记录。
+
+在 `shortlist` 阶段批量评估多个候选时，**无需为每个快速淘汰项重复展开完整模板**：淘汰候选可汇总为一张紧凑审计表（`Issue | 排除理由 | 一手证据（PR/分支/链接） | 结论`），仅对入选或待定候选展开下方完整字段模板。
 
 ```markdown
 # Candidate collision check
@@ -75,7 +80,7 @@ plan 链接它。无 checklist 的 ordinary 任务可放在已有任务证据目
 - 阶段：shortlist / pre-implementation / pre-publication
 - Checked at（UTC，YYYY-MM-DDTHH:MM:SSZ）:
 - 目标分支 / base commit:
-- 搜索覆盖：open / closed-unmerged / recently merged（日期范围与理由）:
+- 搜索覆盖：open / closed-unmerged / recently merged（日期范围与理由）、远端未开 PR 分支（`ls-remote`）与正文/评论 fork 链接:
 - 查询证据：每项记录工具、完整查询及过滤、分页/截断、错误、结果链接:
 - 已知正例：预期可命中的 PR、查询与实际结果；失败时的替代路径与复查:
 - 相关 PR：URL、状态、head、owner overlap、实际行为覆盖或排除理由:

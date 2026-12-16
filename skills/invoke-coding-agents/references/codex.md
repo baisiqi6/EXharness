@@ -34,6 +34,8 @@ codex exec \
 
 避免使用 `--dangerously-bypass-approvals-and-sandbox`；只有外部已经提供等强隔离并明确授权时才可考虑。`workspace-write` 也不等于获得 Git remote 或生产 authority。
 
+`--sandbox workspace-write` 默认禁止监听本地端口（如 `127.0.0.1` HTTP 服务或拉起真机浏览器集成测试）以及写入工作树之外的 `$HOME` 缓存目录。凡验收涉及本地端口监听、浏览器实测或 `$HOME` 缓存写入的任务，派单契约应提前拆成「Worker 只跑纯单测/静态检查，Operator 在宿主机执行真机集成验收」，避免 Worker 反复撞 `EPERM` 后触发停止条件。
+
 ## Session 与输出
 
 `--json` 把事件作为 JSONL 输出；provider-native session 通常保存在：

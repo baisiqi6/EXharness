@@ -41,9 +41,12 @@ description: Apply the EXharness GitHub collaboration profile before implementat
 4. **进入隔离实现。**使用该 writer 的 branch/worktree；将 Issue 与唯一 task plan 关联。
    若启用 checklist，单仓库 Issue `#123` 对应稳定 ID `issue-123`，多仓库由项目明确 namespace。
    普通任务不会仅因存在 Issue 就必须创建 checklist 或 lease。
-5. **交付并刷新。**push/PR 前刷新相关工作状态，创建关联 PR 并按项目约定使用 `Closes #123`
-   等关系。review、CI、冲突和合并门槛由 PR/项目流程承载。Mac/Windows 等平台的验收分别
-   留证，一端通过不冒充另一端通过；认领、push、merge、发布权限不互相推导。
+5. **交付并刷新。**向外部或公开仓库 `commit`/`push` 前，先核对 `git config user.name` /
+   `user.email` 与目标 GitHub 账号一致（例如与 `gh api user` 或 `<id>+<login>@users.noreply.github.com`
+   对齐），避免把本机占位身份（如 `operator@local`）写进公开历史。push/PR 前刷新相关工作状态，
+   创建关联 PR 并按项目约定使用 `Closes #123` 等关系。review、CI、冲突和合并门槛由 PR/项目流程
+   承载。Mac/Windows 等平台的验收分别留证，一端通过不冒充另一端通过；认领、push、merge、
+   发布权限不互相推导。
 
 认领内容与公开交付遵循 [GitHub agent provenance](../github-agent-provenance/SKILL.md)。
 provenance 仅说明实际来源，不产生 mutation authority。详细 plan/review/raw evidence 保留在

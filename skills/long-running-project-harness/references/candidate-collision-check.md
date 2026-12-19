@@ -22,18 +22,24 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
 ## 如何判断是否有重复工作
 
 1. 定义用户症状、预期行为、配置/函数/错误文案关键词和可能的 owner 文件。先确认目标分支
-   当前源码是否仍有缺陷，记录 base commit；不要只凭旧 Issue 描述选题。
+   当前源码是否仍有缺陷，记录 base commit；不要只凭旧 Issue 描述选题。外部社区选型前顺手
+   核对上游 `CONTRIBUTING` 的 AI 辅助政策、是否禁止未参与讨论直接空降 PR，以及同一作者
+   连发多个 PR 的社区节奏约束。
 2. 同时检查精确 Issue 引用与语义标题/正文。用症状、配置名、函数名、错误文案分别搜索，
-   不把多个词拼成一次零结果查询就结束。覆盖 open、closed-unmerged 和相关 recently merged
-   PR（记录最近合并的时间范围及理由，不能把 Issue 创建时间当作最早搜索边界），同时补查两项
-   低成本盲区：① 用 `git ls-remote --heads <remote>` 按 Issue 编号或关键词快扫远端分支，
-   排查维护者或自动化 bot 已推送修复提交但尚未开 PR 的分支；② 核对 Issue 正文与评论中是否
-   已附带作者或他人的 fork compare / branch 链接。
+   不把多个词拼成一次零结果查询就结束。对 open PR 数量庞大（如 300+）的高活跃仓库，可先
+   拉取一次全量 open PR 索引快速淘汰显性碰撞，再对幸存候选执行多关键词全状态深查。覆盖
+   open、closed-unmerged 和相关 recently merged PR（记录最近合并的时间范围及理由，不能把
+   Issue 创建时间当作最早搜索边界），同时补查两项低成本盲区：① 用
+   `git ls-remote --heads <remote>` 按 Issue 编号或关键词快扫远端分支，排查维护者或自动化
+   bot 已推送修复提交但尚未开 PR 的分支；② 核对 Issue 正文与评论中是否已附带作者或他人的
+   fork compare / branch 链接。
 3. 查看相关命中的说明、讨论、changed files 与当前 head。对 owner 重叠项比较具体行为和
    修复范围；相同文件不等于重复，不同 Issue 也可能修同一问题。只有需要证明两份源码等同
    时才比较 exact blob；文件无 diff 不能代替所有相关行为的分析。
 4. 区分已有主修复、已合并修复与剩余缺口。closed-unmerged PR 是历史尝试线索，不自动
-   占有该问题；recently merged PR 需要核对当前源码是否已修复。PR 冲突、CI 失败、无近期
+   占有该问题，但**必须查看其 review 讨论与关闭原因**，区分“单纯过期失联”与“维护者明确表态
+   暂不修复”或“刚因无人值守 AI 政策关闭且留有未解答的核心设计追问”；后两类应换候选或先对齐
+   维护者再动工。recently merged PR 需要核对当前源码是否已修复。PR 冲突、CI 失败、无近期
    更新也不自动释放协作范围。残余问题应有独立的用户可见差异和源码证据。
 5. 检查工具有效性。记录原始查询、repo/state/time 过滤、分页/截断和错误。依赖零结果前，
    用已知存在且应匹配的 PR 做正例校验；找不到正例或查询路径漏检时换用可靠路径（例如直接

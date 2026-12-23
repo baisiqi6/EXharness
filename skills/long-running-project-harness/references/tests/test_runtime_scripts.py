@@ -1691,6 +1691,28 @@ class HarnessRuntimeTests(unittest.TestCase):
         self.assertIn("EXharness", description)
         self.assertLessEqual(len(description), 500)
 
+    def test_oss_candidate_and_collaboration_guidance(self) -> None:
+        expectations = {
+            "references/candidate-collision-check.md": (
+                "timelineItems(first: 100, itemTypes: [CROSS_REFERENCED_EVENT])",
+                "rust-toolchain.toml",
+            ),
+            "subskills/github-collaboration/SKILL.md": (
+                "自维护多宿主机共享仓",
+                "第三方外部开源社区仓",
+                "不主动发认领评论",
+                "分支命名",
+                "AI 披露",
+                "优先于 EXharness 默认约定",
+            ),
+        }
+        for path, phrases in expectations.items():
+            with self.subTest(document=path):
+                content = (SKILL_DIR / path).read_text(encoding="utf-8")
+                for phrase in phrases:
+                    self.assertIn(phrase, content)
+                self.assertNotRegex(content, r"/(?:Users|home)/|(?<![A-Za-z0-9_])[A-Za-z]:[\\/]")
+
     def test_templates_default_to_harness_checklist(self) -> None:
         """New-project docs default to harness-checklist.json; the legacy name
         only appears as a compatibility note."""

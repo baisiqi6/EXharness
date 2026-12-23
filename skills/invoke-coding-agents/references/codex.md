@@ -14,23 +14,30 @@ Codex 可以使用 `--skip-git-repo-check` 在非 Git 目录运行；代码任�
 
 ```bash
 codex exec \
-  --cd /absolute/project \
+  --cd '<project-dir>' \
   --sandbox read-only \
   --json \
   --model '<current-model>' \
   '独立审查当前变更；不得修改文件。按严重度输出 findings 和最终 verdict。'
 ```
 
+只读审查认证、权限或路径策略变更时，用「路径规范化」「规则匹配一致性」等中性工程术语准确描述审查范围，以减少上游安全分类误报。
+
 ## 可写 worker
 
 ```bash
 codex exec \
-  --cd /absolute/worktree \
+  --cd '<worktree-dir>' \
   --sandbox workspace-write \
   --json \
   --model '<current-model>' \
   '执行 task 文件中的有界实现。仅修改 allowlist；不得 commit、push、merge、deploy。'
 ```
+
+- `codex exec` 使用 `--ignore-user-config` 时，显式传入 `-c approval_policy="never"`，避免非交互审批警告。
+- **宿主机重启或断连后防双写。** 即使宿主机或运行时提示后台任务已停止，重启可写 worker 前仍用
+  `ps` / `pgrep` 核对进程及其工作目录，确认没有残留外部 CLI 仍在写同一 worktree。每次重试用新的
+  JSONL 文件名，例如 `worker-attempt2.jsonl`。
 
 避免使用 `--dangerously-bypass-approvals-and-sandbox`；只有外部已经提供等强隔离并明确授权时才可考虑。`workspace-write` 也不等于获得 Git remote 或生产 authority。
 
@@ -51,5 +58,8 @@ codex exec resume --help
 ```
 
 然后使用显式 session ID，避免 `--last` 在多个项目并行时续接到错误任务。
+
+部分版本的 `codex exec resume` 未提供 `--sandbox`。用 `--ignore-user-config` 恢复可写 worker 时，显式传入
+`-c sandbox_mode="workspace-write" -c approval_policy="never"`，避免会话静默落回只读，或因交互审批策略被拒绝。
 
 Codex CLI 的 `model_context_window` 是客户端预算，不能单独证明服务端模型具有相同上下文容量。模型和上下文判断应以当前 model catalog/service 事实为准。

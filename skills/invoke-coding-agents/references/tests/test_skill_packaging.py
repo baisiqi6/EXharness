@@ -169,6 +169,15 @@ class SkillPackagingTests(unittest.TestCase):
             with self.subTest(document=doc.relative_to(ROOT)):
                 self.assertNotRegex(doc.read_text(encoding="utf-8"), MACHINE_PATH)
 
+    def test_codex_writable_worker_recovery_guidance(self):
+        content = (ROOT / "references" / "codex.md").read_text(encoding="utf-8")
+        worker, _, session = content.partition("## Session 与输出\n")
+        recovery = worker.partition("宿主机重启或断连后防双写")[2]
+        self.assertRegex(recovery, r"`(?:pgrep|ps)`")
+        self.assertIn("worker-attempt2.jsonl", recovery)
+        self.assertIn("codex exec resume", session)
+        self.assertIn('-c sandbox_mode="workspace-write" -c approval_policy="never"', session)
+
     def test_agent_metadata_is_packaged(self):
         metadata = ROOT / "agents" / "openai.yaml"
         self.assertTrue(metadata.is_file())

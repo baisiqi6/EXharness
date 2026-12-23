@@ -33,12 +33,15 @@ description: Apply the EXharness GitHub collaboration profile before implementat
    根据旧本地 todo 直接认领/继续实现。已修复则停止原修复计划。有 active PR/人工认领时
    先协作，或明确不重叠的独立范围。没有对应项时，在已有授权内创建 Issue。当地 checklist 显示 todo、无 assignee
    或无关联标签均不能单独证明无人施工；owner/范围冲突未解决前不重复实现。
-3. **登记并读回认领。**在项目约定的 Issue 正文、评论、assignee/label 中公开记录负责的
-   Operator、问题范围、基线/分支与验收标准，并重新读取远端确认。共享 GitHub 账号时仅设
-   assignee 不足以区分 Mac/Windows 等维护者；使用已确认的逻辑 host、agent、角色标识，
-   不暴露私有 hostname、IP 或 session。已有足够的认领直接复用，不反复刷评论。
-   没有公开写入权限/授权时，先准备认领内容并报告缺口，不虚构认领已完成。
+3. **登记并读回认领。**自维护仓按项目约定公开登记 Operator、范围、基线/分支与验收标准，再读回确认。
+   **自维护多宿主机共享仓**须在公开 Issue 留认领评论供平级维护者协调。
+   共享账号时用已确认的逻辑 host、agent、角色标识区分认领，保护私有 hostname、IP 和 session。
+   已有有效认领直接复用。缺少公开写入权限或授权时，准备认领内容并报告缺口。
+   **第三方外部开源社区仓**优先遵守上游 `CONTRIBUTING`。限制评论噪声或 AI 参与时，不主动发认领评论
+   （如 `I'd like to work on this`），在本地任务工件留存碰撞检查结果。维护者要求认领或确需设计对齐时，再按上游流程沟通。
 4. **进入隔离实现。**使用该 writer 的 branch/worktree；将 Issue 与唯一 task plan 关联。
+   目标仓库的 `AGENTS.md` / `CONTRIBUTING.md` 优先于 EXharness 默认约定，包括分支命名
+   （如禁止斜杠或 `codex/`、`fix/` 前缀）、PR 标题或模板、人工撰写 PR 正文及 AI 披露要求。
    若启用 checklist，单仓库 Issue `#123` 对应稳定 ID `issue-123`，多仓库由项目明确 namespace。
    普通任务不会仅因存在 Issue 就必须创建 checklist 或 lease。
 5. **交付并刷新。**向外部或公开仓库 `commit`/`push` 前，先核对 `git config user.name` /

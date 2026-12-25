@@ -21,16 +21,28 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
 
 ## 如何判断是否有重复工作
 
-1. 定义用户症状、预期行为、配置/函数/错误文案关键词和可能的 owner 文件。先确认目标分支
+1. 外部社区选仓/开工前先用 `gh api repos/<owner>/<repo> --jq '{has_pull_requests, has_issues, pull_request_creation_policy}'`
+   核对仓级创建权限，`interactionAbility` 为 `null` 时无法检出此类锁；若 `has_pull_requests` 为 `false` 或
+   `pull_request_creation_policy` 返回 `collaborators_only`，
+   将外部贡献候选记为外部受限并换候选，停止后续碰撞排查与建树。
+   同步核对当前作者的 open PR 数量与仓库并发限额（部分活跃仓仅允许无写权限作者同时保留 2–3 个 open PR），
+   若仓库强制要求 GitHub ProjectV2 看板列，先用 `gh auth status` 核对 `read:project` scope，
+   缺失时立即上报需执行 `gh auth refresh -s read:project`，避免凭 labels 猜测看板状态。
+   定义用户症状、预期行为、配置/函数/错误文案关键词和可能的 owner 文件。先确认目标分支
    当前源码是否仍有缺陷，记录 base commit；不要只凭旧 Issue 描述选题。外部社区选型前顺手
    核对上游 `CONTRIBUTING` 的 AI 辅助政策、是否禁止未参与讨论直接空降 PR，以及同一作者
    连发多个 PR 的社区节奏约束。只读调查含 `rust-toolchain.toml` 的 Rust 仓库时，避免在仓库内
    运行 `rustup` 或 `cargo` 触发固定工具链下载。在仓库外用 `rustup toolchain list` 查看已安装版本。
+   只读调查 Go 仓库时显式设置 `GOTOOLCHAIN=local`，避免静默下载工具链。
 2. 同时检查精确 Issue 引用与语义标题/正文。用症状、配置名、函数名、错误文案分别搜索，
    不把多个词拼成一次零结果查询就结束。对有 300 至 1,500+ 个 open PR 的高活跃仓库，Operator 可先
-   拉取 open PR 索引，或用 GitHub GraphQL 批量查询候选 Issue 的 `timelineItems(first: 100, itemTypes: [CROSS_REFERENCED_EVENT])`，
-   节省 REST Search 的每分钟 30 次认证请求配额。核实并淘汰已有 PR 覆盖的候选，再对剩余候选执行
-   多关键词的全状态语义深查。覆盖
+   拉取 open PR 索引，或用 GitHub GraphQL 批量查询候选 Issue 的 `CROSS_REFERENCED_EVENT`，
+   节省 REST Search 的每分钟 30 次认证请求配额。批量查询控制单页规模（如 `issues(first: 30)`
+   搭配 `timelineItems(first: 20)`），终选候选再单独拉取
+   `timelineItems(first: 100, itemTypes: [CROSS_REFERENCED_EVENT])`，避免 GraphQL Resource limits 导致节点为 `null`。
+   查询 `CrossReferencedEvent.source` 时同时查询 `repository { nameWithOwner }`，
+   过滤来自外部 fork 或其他仓库的误报引用。先开 PR 后开 Issue 时 `CROSS_REFERENCED_EVENT` 会漏检，
+   因此核实并淘汰已有 PR 覆盖的候选后，仍须对剩余候选执行多关键词的全状态语义深查并查看相关 PR diff。覆盖
    open、closed-unmerged 和相关 recently merged PR（记录最近合并的时间范围及理由，不能把
    Issue 创建时间当作最早搜索边界），同时补查两项低成本盲区：① 用
    `git ls-remote --heads <remote>` 按 Issue 编号或关键词快扫远端分支，排查维护者或自动化
@@ -45,6 +57,8 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
    维护者明确暂不修复，或因无人值守 AI 政策关闭且核心设计追问尚未解答时，换候选或先对齐维护者。
    recently merged PR 需要核对当前源码是否已修复。PR 冲突、CI 失败、无近期
    更新也不自动释放协作范围。残余问题应有独立的用户可见差异和源码证据。
+   核心维护者批量自指派积压 Issue 时，结合 `ASSIGNED_EVENT` 距今时长与该维护者当前的 open PR 列表，
+   判断是实际在途施工还是待办占位，在候选报告中明确标出证据和判断供决策，避免仅凭自指派淘汰或忽略候选。
 5. 检查工具有效性。记录原始查询、repo/state/time 过滤、分页/截断和错误。依赖零结果前，
    用已知存在且应匹配的 PR 做正例校验；找不到正例或查询路径漏检时换用可靠路径（例如直接
    GitHub Search API）并重查。正例能命中只证明该查询路径可用，不证明语义搜索已穷尽。

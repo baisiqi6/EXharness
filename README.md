@@ -1,5 +1,7 @@
 # EXharness
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 一组面向长期工程项目和多 agent 协作的 agent skill。本仓库是一个 skill 集合（monorepo），包含四个互相独立、各有所长的 skill。
 
 > **在本仓库工作的 agent 先读 [`AGENTS.md`](AGENTS.md)**：仓库级准则、工作区治理入口、写 skill 的硬性约定、测试与发布流程。修改该文件需要人类授权。
@@ -325,4 +327,4 @@ Linux Python 3.12–3.14、macOS Python 3.14 与 Windows CI 均运行这组检�
 
 ## 许可证
 
-[MIT License](LICENSE)。
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。

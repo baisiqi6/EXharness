@@ -10,6 +10,11 @@ codex exec --help
 
 Codex 可以使用 `--skip-git-repo-check` 在非 Git 目录运行；代码任务仍优先在 Git repo/worktree 中执行，以便检查变更。
 
+新版 CLI（如 0.180+）若帮助显示支持 `--effort <LEVEL>`，优先用它设置推理档位，避免
+`-c model_reasoning_effort=...` 的弃用告警。
+大型仓库的 `AGENTS.md` 超过默认 32KB 预算时，显式传入 `-c project_doc_max_bytes=65536`
+（或合适上限），避免后半段规范被静默截断。
+
 ## 只读 reviewer
 
 ```bash

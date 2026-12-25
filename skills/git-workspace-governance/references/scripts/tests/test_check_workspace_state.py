@@ -243,6 +243,14 @@ class WorkspaceInventoryTests(unittest.TestCase):
             self.module.collect(missing, "main", "origin")
 
 
+class WorkspaceGuidanceTests(unittest.TestCase):
+    def test_task_worktree_submodule_preparation_guidance(self):
+        content = (SCRIPT.parent.parent / "state-model.md").read_text(encoding="utf-8")
+        task_worktree = content.split("### task worktree", 1)[1].split("### release snapshot", 1)[0]
+        self.assertIn(".gitmodules", task_worktree)
+        self.assertIn("git submodule update --init <required-path>", task_worktree)
+
+
 class CommandLineTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="exharness-workspace-cli-"))

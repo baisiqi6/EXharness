@@ -48,6 +48,9 @@ omp -p \
 
 普通可写 worker 可显式使用 `--approval-mode=write`，它会批准 read 与 workspace-write 工具。`--auto-approve` 或 `--approval-mode=yolo` 只能在已授权的隔离 workspace 中使用。它们都不授予 commit、push、deploy 或生产 authority。
 
+若可写 worker 的沙箱限制本地端口监听，验收优先使用进程内 transport，或明确记录跳过的绑端口用例，
+由 Operator 在宿主机补跑集成验证。
+
 ## Session 与恢复
 
 默认 session root 是：

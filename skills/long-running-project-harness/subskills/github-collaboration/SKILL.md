@@ -42,6 +42,8 @@ description: Apply the EXharness GitHub collaboration profile before implementat
 4. **进入隔离实现。**使用该 writer 的 branch/worktree；将 Issue 与唯一 task plan 关联。
    目标仓库的 `AGENTS.md` / `CONTRIBUTING.md` 优先于 EXharness 默认约定，包括分支命名
    （如禁止斜杠或 `codex/`、`fix/` 前缀）、PR 标题或模板、人工撰写 PR 正文及 AI 披露要求。
+   已获授权且需要创建 fork 时，非交互 shell 使用 `gh repo fork <owner>/<repo> --default-branch-only --clone=false`，
+   省略 `--clone=false` 可能因向 `/dev/tty` 询问是否克隆而挂起。
    若启用 checklist，单仓库 Issue `#123` 对应稳定 ID `issue-123`，多仓库由项目明确 namespace。
    普通任务不会仅因存在 Issue 就必须创建 checklist 或 lease。
 5. **交付并刷新。**向外部或公开仓库 `commit`/`push` 前，先核对 `git config user.name` /

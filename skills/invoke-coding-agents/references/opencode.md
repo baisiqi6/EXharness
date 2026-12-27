@@ -26,7 +26,7 @@ OPENCODE_BIN="${OPENCODE_BIN:-$(command -v opencode)}"
   '执行附件任务。遵守 allowlist；不得 reset/clean/push/deploy。'
 ```
 
-只读 reviewer 在 prompt 中明确零 mutation，并在结束后由 operator 检查 Git 状态。`--auto` 会自动批准未显式拒绝的权限，属于危险选项；只在隔离且已授权的 worker 任务使用。
+只读 reviewer 在 prompt 中明确零 mutation，并在结束后由 operator 检查 Git 状态；需要排除外部插件干扰时可附加 `--pure`。`--auto` 会自动批准未显式拒绝的权限，属于危险选项；只在隔离且已授权的 worker 任务使用。
 
 不要依赖 `--thinking` 监督任务。使用 JSON event、tool activity、artifact、Git 与测试状态。
 

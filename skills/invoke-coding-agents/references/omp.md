@@ -27,9 +27,9 @@ omp -p \
   '严格执行 bootstrap；不得扩大修改范围或执行未授权的 commit/push/deploy。'
 ```
 
-`@file` 会把文件加入初始消息。任务材料较长时优先使用这一方式。
+`@file` 会把文件加入初始消息。任务材料较长时优先使用这一方式。需要隔离项目规则/技能/扩展干扰时，可显式附加 `--no-context-files --no-skills --no-rules --no-extensions`（必要时用 `--only-mcp=<names>` 收窄 MCP）；推理档位支持 `--thinking=off|minimal|low|medium|high|xhigh|max|persistent|auto`。
 
-只读 reviewer 可用 `--no-tools` 做纯文本审阅；若需要代码/Git/测试核验，则按当前 OMP 配置选择工具和 approval mode：
+`--no-tools` 的语义是“仅启用 `--tools` 点名的内置工具，不加载 MCP、LSP、extensions、custom tools 与 memory”（纯文本零工具审阅需显式配合 `--tools=''`）。需要代码/Git/测试核验的只读 reviewer 按当前 OMP 内置工具名与 approval mode 配置（内置搜索工具为 `grep`、`glob`、`find`，并非 `search`）：
 
 ```bash
 omp -p \
@@ -37,7 +37,8 @@ omp -p \
   --model='<current-provider/model>' \
   --thinking=high \
   --mode=json \
-  --tools=read,bash,search,find \
+  --no-tools \
+  --tools=read,bash,grep,glob,find \
   --approval-mode=always-ask \
   '@/absolute/task/review-request.md'
 ```
@@ -59,7 +60,7 @@ omp -p \
 ~/.omp/agent/sessions/
 ```
 
-也可以用 `--session-dir` 把 task session 明确落到 task evidence 目录。恢复：
+也可以用 `--session-dir` 把 task session 明确落到 task evidence 目录。恢复（若进程崩溃中断且需连同未完成 turn 及 subagent 续跑，用 `--restore='<session-path>'`）：
 
 ```bash
 omp -p \

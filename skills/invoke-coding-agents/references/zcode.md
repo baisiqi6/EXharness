@@ -22,7 +22,7 @@ else
 fi
 ```
 
-当前已核验的 `0.16.3` 支持 `--prompt`、`--cwd`、`--mode`、`--attach`、`--json`、`--resume`、`--max-turns` 以及 tool allow/deny list。升级后先重新读取 `--help`；不要假设 vendor contract 永久不变。
+当前已核验的 `0.18.4` 支持 `--prompt`、`--cwd`、`--mode`（`build`、`edit`、`plan`、`yolo`、`guarded`）、`--attach`、`--json`、`--resume` 以及 `--disallowed-tools` / `--disallowedTools`（整工具黑名单；无 `--allowed-tools` 与 `--max-turns`）。升级后先重新读取 `--help`；不要假设 vendor contract 永久不变。
 
 不要把 `~/.zcode/cli/config.json` 整份打印到日志、prompt 或 review packet。它可能同时包含 model metadata 与 credential。只提取完成本轮身份核验所必需的非敏感字段。
 
@@ -30,7 +30,7 @@ fi
 
 ZCode 的 headless `--prompt` 默认 permission mode 是 `yolo`。首次独立 review 使用新 session，
 绝不恢复 worker session；后续若选择 `continuity`，只能恢复这个 Reviewer 自己的精确 session。
-只读 review 必须显式选择更窄的 mode 和 tools：
+只读 review 必须显式收窄 `--mode plan` 并用 `--disallowed-tools` 移除写入/终端工具：
 
 ```bash
 ZCODE_JS="${ZCODE_JS:-/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs}"
@@ -39,19 +39,18 @@ node "$ZCODE_JS" \
   --attach /absolute/task/review-request.md \
   --cwd /absolute/repo-or-worktree \
   --mode plan \
-  --allowed-tools 'Read Grep Glob' \
-  --max-turns 20 \
+  --disallowed-tools 'Bash Edit Write' \
   --json \
   --no-color
 ```
 
-`plan` 和 tool allowlist 是执行护栏，不是不可绕过的 sandbox，也不授予业务 authority。只读 reviewer 需要 Git 或测试证据时，优先由 Operator 在外部独立执行并把结果作为附件提供。确需让 ZCode 执行 shell 时，只能在隔离 worktree/snapshot 内授予有界权限，并在结束后检查 Git 状态、允许修改路径和外部副作用。
+`--disallowed-tools` 按整工具名移除，不匹配命令子模式（例如 `Bash(git *)` 会移除整个 `Bash`）。`plan` 和工具黑名单是执行护栏，不是不可绕过的 sandbox，也不授予业务 authority。只读 reviewer 需要 Git 或测试证据时，优先由 Operator 在外部独立执行并把结果作为附件提供。确需让 ZCode 执行 shell 时，只能在隔离 worktree/snapshot 内授予有界权限，并在结束后检查 Git 状态、允许修改路径和外部副作用。
 
-若当前 CLI 的 tool 名称与示例不一致，以实时 `--help` 和 runtime tool registry 为准；无法建立窄 allowlist 时 fail closed，不要回退到 `yolo`。
+若当前 CLI 的 tool 名称与示例不一致，以实时 `--help` 和 runtime tool registry 为准；无法建立窄权限边界时 fail closed，不要回退到 `yolo`。
 
 ## 有界 worker
 
-可写任务只在已授权的隔离 worktree 内使用 `edit` 或经核验后更合适的窄 mode，并把完整任务契约放入 attachment：
+可写任务只在已授权的隔离 worktree 内使用 `edit`、`guarded` 或经核验后更合适的窄 mode，并把完整任务契约放入 attachment：
 
 ```bash
 ZCODE_JS="${ZCODE_JS:-/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs}"
@@ -60,7 +59,6 @@ node "$ZCODE_JS" \
   --attach /absolute/task/worker-bootstrap.md \
   --cwd /absolute/isolated-worktree \
   --mode edit \
-  --max-turns 40 \
   --json \
   --no-color
 ```
@@ -69,13 +67,13 @@ node "$ZCODE_JS" \
 
 ## Model 与 native evidence
 
-ZCode 的 model/variant 由当前 session 或本机配置选择，`0.16.3` 没有通用的 headless `--model` 或 reasoning flag。可以把 reviewer 的请求配置为当前偏好的 `GLM-5.3`、reasoning variant `max`，但必须区分三层事实：
+ZCode 的 model/variant 由当前 session 或本机配置选择，`0.18.4` 仍无通用的 headless `--model` 或 reasoning flag。可以把 reviewer 的请求配置为当前偏好的模型与推理档位，但必须区分三层事实：
 
 1. Operator 请求的 model/variant；
 2. ZCode 当前安全提取出的非敏感配置或 `/model` 状态；
 3. provider-native runtime event 实际证明的下游 model/variant。
 
-`0.16.3 --json` 的稳定可用字段包括 `sessionId`、`response` 和 `projection.status`/`projection.turnCount`，它们不能单独证明实际 model。若本轮没有可信 runtime model evidence，就把 actual model 标为 `UNVERIFIED`；不得把 UI 标签、配置值或历史映射写成“实际使用了 GLM-5.3 Max”。发生 fallback 或 identity mismatch 时，应显式报告并让 Operator 决定是否接受结果。
+`0.18.4 --json` 的稳定可用字段包括 `sessionId`、`response` 和 `projection.status`/`projection.turnCount`，它们不能单独证明实际 model。若本轮没有可信 runtime model evidence，就把 actual model 标为 `UNVERIFIED`；不得把 UI 标签、配置值或历史映射写成实际生效模型。发生 fallback 或 identity mismatch 时，应显式报告并让 Operator 决定是否接受结果。
 
 保存本轮 stdout JSON 的受控 locator 和 `sessionId`。监督只读取 session 状态、turn count、工具名、时间戳和最终文本，不转述 private reasoning，也不长期保存不必要的 tool-result artifact。
 

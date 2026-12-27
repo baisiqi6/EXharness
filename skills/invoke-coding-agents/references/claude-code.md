@@ -32,7 +32,7 @@ printf '%s\n' "$(cat "$TASK")" | \
   | tee "$LOG"
 ```
 
-如果 plan/safe mode 拒绝动态测试，让 operator 独立运行测试并把结果作为外部证据；不要为了方便把 reviewer 临时变成可写 worker。
+如果 plan/safe mode 拒绝动态测试，让 operator 独立运行测试并把结果作为外部证据；不要为了方便把 reviewer 临时变成可写 worker（新版 `--permission-mode` 亦提供 `auto`，另支持 `--bg` 后台会话，但只读审查仍优先 `--safe-mode --permission-mode plan`）。
 
 ## 可写 worker
 

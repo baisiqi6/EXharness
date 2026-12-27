@@ -1,6 +1,6 @@
 ---
 name: invoke-coding-agents
-description: Use when invoking, supervising, resuming, or verifying local external coding-agent CLIs such as Claude Code, Qoder CLI, ZCode, Grok Build, Oh My Pi (OMP), OpenCode, or Codex CLI. Also use when delegating implementation, plan review, code review, testing, or bounded research to another agent process, when a worker appears silent or stuck, when actual provider/model mapping must be verified, or when concurrent agent sessions must keep project, worktree, and evidence boundaries clear.
+description: Use when invoking, supervising, resuming, or verifying local coding-agent CLIs such as Claude Code, Qoder, ZCode, Grok Build, Oh My Pi (OMP), OpenCode, Codex, or Antigravity CLI (agy). Also use when delegating implementation, plan/code review, testing, or bounded research to another agent process, when a worker appears silent or stuck, when actual provider/model mapping must be verified, or when concurrent sessions must keep project, worktree, and evidence boundaries clear.
 ---
 
 # Invoke Coding Agents
@@ -59,6 +59,7 @@ session，都要从 provider-native evidence 核验实际 agent/session/model，
    - worker 自述、测试通过、reviewer verdict 和 operator acceptance 是不同证据。
    - 独立检查 allowlist、diff、测试、未授权 mutation 和 dirty baseline。
    - 记录最终 verdict、测试/部署 receipt 和 session locator；中间轮次按 retention policy 归档。
+   - **禁止静默吞掉 CLI 契约漂移**：若调用中发现实际版本、`--help` 参数、工具名、输出格式或权限/超时行为与 `references/<provider>.md` 不一致（尤其是临场改参数自行纠偏才跑通的情况），必须在收口回报中附 1–2 行 `CLI 契约偏差`（标明 `binary + version + 过时写法 + 实测有效写法`）；如对应参考文档长期过时，可在获用户授权且脱敏本机路径/凭据后，向维护该 skill 的公开仓库（如 `https://github.com/baisiqi6/EXharness/issues`）提交 Issue 或 PR 回填，避免后续会话重复踩坑。
 
 ## Provider 路由
 
@@ -71,6 +72,7 @@ session，都要从 provider-native evidence 核验实际 agent/session/model，
 - Oh My Pi / OMP：读取 [omp.md](references/omp.md)。
 - OpenCode：读取 [opencode.md](references/opencode.md)。
 - Codex CLI：读取 [codex.md](references/codex.md)。
+- Antigravity CLI（`agy`）：读取 [agy.md](references/agy.md)。
 - 监督、JSONL、idle/dead 判断：读取 [supervision.md](references/supervision.md)。
 
 不要为了调用一个 provider 而加载所有 provider 手册。

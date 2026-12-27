@@ -36,7 +36,7 @@ QODER_BIN="${QODER_BIN:-$(command -v qodercli)}"
   '读取附件并独立核验。禁止编辑、提交、push、deploy 和未授权生产操作。按 P0-P3 输出 findings，最后给唯一 verdict。'
 ```
 
-`bypass_permissions` 让非交互 Bash 可执行，也意味着 CLI 不再替 operator 阻止 mutation。必须依靠只读任务边界、工具 allowlist、隔离目录和结束后的独立 Git 检查。
+`bypass_permissions` 让非交互 Bash 可执行，也意味着 CLI 不再替 operator 阻止 mutation（新版 `--permission-mode` 亦支持 `auto`）。必须依靠只读任务边界、工具 allowlist、隔离目录和结束后的独立 Git 检查。注意 `--tools <tools...>` 是可变长参数，切勿把 `--tools` 直接放在位置 prompt 之前而不加 `-p` 或 `--` 分隔，否则 prompt 会被吞入工具列表。
 
 不需要 Bash 时使用更严格的调用：
 

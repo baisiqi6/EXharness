@@ -63,11 +63,11 @@ grok \
 grok --worktree=bounded-task --worktree-ref=<reviewed-base> --prompt-file /absolute/task/worker-bootstrap.md
 ```
 
-`--always-approve`、`--yolo` 和 `--permission-mode bypassPermissions` 等价于自动批准工具。只有外部已经提供等强隔离且任务明确授权时才使用；它们不授予 commit、push、merge、deploy 或生产 authority。
+`--always-approve` 与 `--permission-mode bypassPermissions` 等价于自动批准工具（新版 `--help` 已隐藏 `--yolo`，优先显式使用 `--always-approve`）。新版亦支持 `--permission-mode plan`、`--sandbox <PROFILE>` 与 `--reasoning-effort` / `--effort`。只有外部已经提供等强隔离且任务明确授权时才使用自动批准；它们不授予 commit、push、merge、deploy 或生产 authority。
 
 ## Structured output 与 model 证据
 
-`--output-format json` 在结束后返回一个对象；`streaming-json` 实时返回 `text`、`thought`、`end`、`error` 等事件。监督时跳过 `thought` 内容，只读取：
+`--output-format json` 在结束后返回一个对象；`streaming-json`（别名 `stream-json`）实时返回 `text`、`thought`、`end`、`error` 等事件。监督时跳过 `thought` 内容，只读取：
 
 - `sessionId`、`requestId`；
 - `type`、timestamp/进程状态；

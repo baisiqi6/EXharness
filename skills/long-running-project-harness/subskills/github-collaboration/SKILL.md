@@ -44,6 +44,8 @@ description: Apply the EXharness GitHub collaboration profile before implementat
    （如禁止斜杠或 `codex/`、`fix/` 前缀）、PR 标题或模板、人工撰写 PR 正文及 AI 披露要求。
    已获授权且需要创建 fork 时，非交互 shell 使用 `gh repo fork <owner>/<repo> --default-branch-only --clone=false`，
    省略 `--clone=false` 可能因向 `/dev/tty` 询问是否克隆而挂起。
+   首次向第三方外部开源社区仓贡献时，在首个 PR 合入前默认单发（`WIP=1`），GitHub API 不暴露
+   仓级每贡献者 open PR 上限；待首单合入后再评估并行。
    若启用 checklist，单仓库 Issue `#123` 对应稳定 ID `issue-123`，多仓库由项目明确 namespace。
    普通任务不会仅因存在 Issue 就必须创建 checklist 或 lease。
 5. **交付并刷新。**向外部或公开仓库 `commit`/`push` 前，先核对 `git config user.name` /
@@ -52,6 +54,8 @@ description: Apply the EXharness GitHub collaboration profile before implementat
    后，即使 Git 报零冲突，推送前也应通过 `git diff <base> -- CHANGELOG.md`（或同类汇总文件）
    复核条目落点，防止三方合并静默滑落到已发布版本节。push/PR 前刷新相关工作状态，创建关联 PR
    并按项目约定使用 `Closes #123` 等关系。review、CI、冲突和合并门槛由 PR/项目流程承载。
+   向外部仓库创建 PR 后短延时（约 15–30 秒）只读回读 PR 的 state、labels 与新评论，核对 CLA、
+   模板门禁或准入工作流等自动检查的即时反馈，避免误标为正常审查中。
    Mac/Windows 等平台的验收分别留证，一端通过不冒充另一端通过；认领、push、merge、发布权限
    不互相推导。
 

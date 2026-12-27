@@ -36,10 +36,14 @@ codex exec \
   --sandbox workspace-write \
   --json \
   --model '<current-model>' \
-  '执行 task 文件中的有界实现。仅修改 allowlist；不得 commit、push、merge、deploy。'
+  '仅编辑 <file-allowlist>，验收命令为 <test-command>。执行 task 文件中的有界实现；不得 commit、push、merge、deploy。'
 ```
 
 - `codex exec` 使用 `--ignore-user-config` 时，显式传入 `-c approval_policy="never"`，避免非交互审批警告。
+- 任务描述使用清晰、中性的工程术语（如「配置解析」「参数边界检查」「状态机回退」），首句直接给出
+  文件白名单与验收命令；可用 `-o <last.txt>` 保存最终输出。
+- worker 在数秒内空退（`exit 0`、`reasoning_output_tokens=0`、工作树零 diff）时，记录现象并暂停派单，
+  由用户明确授权后续方案或指定替代 worker 通道，不得静默切换。
 - **宿主机重启或断连后防双写。** 即使宿主机或运行时提示后台任务已停止，重启可写 worker 前仍用
   `ps` / `pgrep` 核对进程及其工作目录，确认没有残留外部 CLI 仍在写同一 worktree。每次重试用新的
   JSONL 文件名，例如 `worker-attempt2.jsonl`。
@@ -47,6 +51,10 @@ codex exec \
 避免使用 `--dangerously-bypass-approvals-and-sandbox`；只有外部已经提供等强隔离并明确授权时才可考虑。`workspace-write` 也不等于获得 Git remote 或生产 authority。
 
 `--sandbox workspace-write` 默认禁止监听本地端口（如 `127.0.0.1` HTTP 服务或拉起真机浏览器集成测试）以及写入工作树之外的 `$HOME` 缓存目录。凡验收涉及本地端口监听、浏览器实测或 `$HOME` 缓存写入的任务，派单契约应提前拆成「Worker 只跑纯单测/静态检查，Operator 在宿主机执行真机集成验收」，避免 Worker 反复撞 `EPERM` 后触发停止条件。
+
+Go 仓库可在宿主机预热 `go mod download` 后，派单时显式传入 `GOCACHE=/tmp/<task>-gocache`，
+避开 `$HOME` 缓存目录写权限限制。`.NET`/MSBuild 等依赖本地 IPC/socket 的测试（如报 `MSB1025`）
+同样拆分验收，Worker 专注改码与静态检查，Operator 在宿主机跑测试。
 
 ## Session 与输出
 

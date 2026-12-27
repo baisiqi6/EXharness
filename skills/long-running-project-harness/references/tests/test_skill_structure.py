@@ -23,6 +23,14 @@ class SkillStructureTests(unittest.TestCase):
             "repository { nameWithOwner }",
             "先开 PR 后开 Issue",
             "ASSIGNED_EVENT",
+            "agentscan-action",
+            "不自动重试或代为申诉",
+            "24–72 小时",
+            "首个 PR 合入前默认单发（`WIP=1`）",
+            "轻量实编或实跑复现",
+            "评论者名下是否存在同名 fork",
+            "3–5 个近期 `closed-unmerged` PR",
+            "需先按上游规则留言请求改派",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, content)
@@ -35,3 +43,15 @@ class SkillStructureTests(unittest.TestCase):
             "gh repo fork <owner>/<repo> --default-branch-only --clone=false",
             content,
         )
+
+    def test_external_pr_delivery_guidance(self):
+        content = (
+            SKILL_ROOT / "subskills" / "github-collaboration" / "SKILL.md"
+        ).read_text(encoding="utf-8")
+        for phrase in (
+            "首个 PR 合入前默认单发（`WIP=1`）",
+            "15–30 秒",
+            "state、labels 与新评论",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, content)

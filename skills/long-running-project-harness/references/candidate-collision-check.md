@@ -36,13 +36,20 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
    至少做一次轻量实编或实跑复现，排除已被现代编译器、语言标准或运行时升级自然消解的现象。
    外部社区选型前顺手核对上游 `CONTRIBUTING` 的 AI 辅助政策、是否禁止未参与讨论直接空降 PR，以及同一作者
    连发多个 PR 的社区节奏约束。选仓/开工前检查目标仓 `.github/workflows/` 是否有自动审核或自动关闭
-   外部 PR 的准入工作流（如 `agentscan-action`）；存在时先向人工说明准入政策，遵守上游规则并由人工决定
+   外部 PR 的准入工作流（如 `agentscan-action`）；同时查看仓库 labels（如 `agentscan:*`）与近期 PR 评论，
+   核对 GitHub App 自动审核/关单，以及含 `pull_request_target` 和 `pull-requests: write` 的防垃圾工作流
+   是否按近期跨仓 PR 数量或未合入关闭率自动关单贴标。存在时先向人工说明准入政策与风险，遵守上游规则并由人工决定
    是否参与，不自动重试或代为申诉。对近 24–72 小时内刚被仓库工作流关闭且作者正沟通重开的 Issue，
    标注近期冲突风险。只读调查含 `rust-toolchain.toml` 的 Rust 仓库时，避免在仓库内
    运行 `rustup` 或 `cargo` 触发固定工具链下载。在仓库外用 `rustup toolchain list` 查看已安装版本。
-   只读调查 Go 仓库时显式设置 `GOTOOLCHAIN=local`，避免静默下载工具链。
+   只读调查 Go 仓库时显式设置 `GOTOOLCHAIN=local`，避免静默下载工具链。若 `go.mod` 要求更高版本，
+   优先检查 `$GOMODCACHE/golang.org/toolchain*` 是否已有本地工具链缓存；大型 Go 仓在无网沙盒缺少
+   `GOMODCACHE` 依赖缓存时，可在只读选型阶段先精确核验源码，进入隔离 worktree 预热依赖后再执行首步复现测试。
+   选型优先关注维护者已确认（triaged）或改动聚焦、收益清晰的真实缺陷，避开刚提交、未经确认却需
+   为边缘场景大改核心热路径的候选。
 2. 同时检查精确 Issue 引用与语义标题/正文。用症状、配置名、函数名、错误文案分别搜索，
-   不把多个词拼成一次零结果查询就结束。对有 300 至 1,500+ 个 open PR 的高活跃仓库，Operator 可先
+   不把多个词拼成一次零结果查询就结束。GitHub GraphQL `issues(labels: [...])` 为 OR 语义，且不少高价值
+   缺陷未打 `bug` 标签，不能仅靠 `label:bug` 过滤。对有 300 至 1,500+ 个 open PR 的高活跃仓库，Operator 可先
    拉取 open PR 索引，或用 GitHub GraphQL 批量查询候选 Issue 的 `CROSS_REFERENCED_EVENT`，
    节省 REST Search 的每分钟 30 次认证请求配额。批量查询控制单页规模（如 `issues(first: 30)`
    搭配 `timelineItems(first: 20)`），终选候选再单独拉取
@@ -55,7 +62,10 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
    `git ls-remote --heads <remote>` 按 Issue 编号或关键词快扫远端分支，排查维护者或自动化
    bot 已推送修复提交但尚未开 PR 的分支；② 核对 Issue 正文与评论中是否已附带作者或他人的
    fork compare / branch 链接；③ 近期评论有明确认领留言但未附链接时，核查评论者名下是否存在同名 fork
-   及近期推送分支。
+   及近期推送分支。`shortlist` 与 `pre-implementation` 均须读完候选 Issue 的完整正文与评论，不能只看
+   `comments` 或 `timelineItems` 数量。在每作者 1-PR 限额仓库，即使零评论、零关联，正文末尾也可能有
+   内嵌 diff（如 `--- a/`）、`can open a PR after #<n>` 或 `tested patch` 等排队声明，亦可能存在因限额
+   临时关闭待重开的让位 PR；发现此类信号须核实是否已有作者占位。
 3. 查看相关命中的说明、讨论、changed files 与当前 head。对 owner 重叠项比较具体行为和
    修复范围；相同文件不等于重复，不同 Issue 也可能修同一问题。只有需要证明两份源码等同
    时才比较 exact blob；文件无 diff 不能代替所有相关行为的分析。
@@ -67,6 +77,8 @@ Coordinate/MultiNexus schema 或第二套 Issue registry。
    更新也不自动释放协作范围。残余问题应有独立的用户可见差异和源码证据。
    核心维护者批量自指派积压 Issue 时，结合 `ASSIGNED_EVENT` 距今时长与该维护者当前的 open PR 列表，
    判断是实际在途施工还是待办占位，在候选报告中明确标出证据和判断供决策，避免仅凭自指派淘汰或忽略候选。
+   判断核心维护者身份时，私有组织成员的 `author_association` 可能显示为 `CONTRIBUTOR`，应结合近期约
+   20 条已合并 PR 的 `merged_by` 交叉核对。
    同步抽查 3–5 个近期 `closed-unmerged` PR，核对上游对非 assignee 提交 PR 的实际处理（温和提醒或直接关闭），
    在准入结论中区分「可直提 PR」与「需先按上游规则留言请求改派」。
 5. 检查工具有效性。记录原始查询、repo/state/time 过滤、分页/截断和错误。依赖零结果前，

@@ -30,7 +30,7 @@ agy \
 
 - **`-p` / `--print` 必须放在命令末尾紧跟 prompt**：避免后续 flag 被吞入或误解析；跨目录只读文件通过可重复的 `--add-dir <dir>` 显式挂接，需要指定推理档位时附加 `--effort <LEVEL>`。
 - **禁止在 `--mode plan` 下同时传入 `--disable-slash-commands`**：同传会输出 `warning: --mode plan has no effect while slash command expansion is disabled.`，导致 `--mode plan` 静默失效。
-- **无头模式必须显式禁调终端 / Bash**：headless `--mode plan --sandbox` 无法弹窗确认权限；模型一旦尝试调用终端或 Bash 工具，进程可能直接结束（退出码仍可能为 `0`），输出空 `response` 并返回 `denied_actions: [{"action":"command","display_name":"Bash"}]`。只读审查 Prompt 必须明确限定仅使用文件读取工具（如 `read_file`）、严禁调用终端 / Bash。
+- **无头模式必须显式禁调终端 / Bash**：headless `--mode plan --sandbox` 无法弹窗确认权限；模型一旦尝试调用终端或 Bash 工具，进程可能直接结束（退出码仍可能为 `0`），输出空 `response` 并返回 `denied_actions: [{"action":"command","display_name":"Bash"}]`。只读审查 Prompt 必须在已授权的 reviewer 范围内显式声明覆盖目标仓库 `AGENTS.md` 中的命令、构建或测试条款，仅使用文件读取工具（如 `read_file`）、严禁调用终端 / Bash、派生子代理（如 `invoke_subagent`）及定时器/调度工具（如 `schedule`），避免仓内执行指令带偏审查或长定时器撞上 `--print-timeout`。
 - **验收不能只看退出码**：解析结果时同时确认 `response` 非空且 `denied_actions` 为空，并核对工作树零修改。
 - **大变更输入瘦身**：大 PR / 大仓库送审前优先过滤纯测试 diff、聚焦核心生产文件，默认留足 `--print-timeout 300s`。
 

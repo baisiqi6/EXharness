@@ -56,6 +56,8 @@ description: Apply the EXharness GitHub collaboration profile before implementat
    并按项目约定使用 `Closes #123` 等关系。review、CI、冲突和合并门槛由 PR/项目流程承载。
    向外部仓库创建 PR 后短延时（约 15–30 秒）只读回读 PR 的 state、labels 与新评论，核对 CLA、
    模板门禁或准入工作流等自动检查的即时反馈，避免误标为正常审查中。
+   首次外部贡献者的 GitHub Actions 若需维护者审批，回读出现 `statusCheckRollup: []` 且 `state: OPEN`、
+   无异常标签或自动关单评论属正常等待态。
    Mac/Windows 等平台的验收分别留证，一端通过不冒充另一端通过；认领、push、merge、发布权限
    不互相推导。
 

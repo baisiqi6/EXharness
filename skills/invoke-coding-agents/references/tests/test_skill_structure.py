@@ -17,6 +17,8 @@ class SkillStructureTests(unittest.TestCase):
         content = (REFERENCES / "codex.md").read_text(encoding="utf-8")
         for phrase in (
             "文件白名单与验收命令",
+            "请直接读取并修改 <file-allowlist> 内的文件",
+            "--reasoning-summary auto",
             "-o <last.txt>",
             "reasoning_output_tokens=0",
             "工作树零 diff",
@@ -26,6 +28,16 @@ class SkillStructureTests(unittest.TestCase):
             "GOCACHE=/tmp/<task>-gocache",
             "MSB1025",
             "Operator 在宿主机跑测试",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, content)
+
+    def test_codex_resume_working_directory(self):
+        content = (REFERENCES / "codex.md").read_text(encoding="utf-8")
+        for phrase in (
+            "`codex exec resume` 不接受 `--cd` 参数",
+            "cd '<worktree-dir>'",
+            "Not inside a trusted directory",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, content)
@@ -45,6 +57,9 @@ class SkillStructureTests(unittest.TestCase):
             "--disable-slash-commands",
             "warning: --mode plan has no effect while slash command expansion is disabled.",
             "严禁调用终端 / Bash",
+            "覆盖目标仓库 `AGENTS.md`",
+            "invoke_subagent",
+            "schedule",
             "`response` 非空且 `denied_actions` 为空",
             "read_file",
             "--output-format stream-json",
